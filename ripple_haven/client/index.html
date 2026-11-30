@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#4fc3df" />
+    <title>물결 위 작은 쉼터 · Ripple Haven</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+      <div id="loading">불러오는 중…</div>
+
+      <!-- 상단 HUD: 재화 / 수집률 / 설정 -->
+      <header id="hud-top">
+        <div class="brand">
+          <span class="brand-ko">물결 위 작은 쉼터</span>
+          <span class="brand-en">Ripple Haven</span>
+        </div>
+        <div class="chip" id="chip-gold"><img class="ico-img" src="./assets/icons/ui/coin.png" alt="골드" draggable="false"> <span id="gold-value">0</span></div>
+        <div class="chip" id="chip-collect"><img class="ico-img" src="./assets/icons/ui/book.png" alt="도감" draggable="false"> <span id="collect-value">0/0</span></div>
+        <div class="hud-spacer"></div>
+        <button class="icon-btn" id="btn-fit" title="화면 맞춤"><img class="ico-img" src="./assets/icons/ui/compass.png" alt="" draggable="false"></button>
+        <button class="icon-btn" id="btn-settings" title="설정"><img class="ico-img" src="./assets/icons/ui/settings.png" alt="" draggable="false"></button>
+      </header>
+
+      <div id="toast-layer"></div>
+
+      <!-- 선택된 스팟 정보 카드 -->
+      <section id="spot-card" class="hidden"></section>
+
+      <!-- 서랍형 패널 (업그레이드 / 가방) -->
+      <aside id="drawer">
+        <div class="drawer-head">
+          <span id="drawer-title"></span>
+          <button class="icon-btn small" data-action="close-drawer">✕</button>
+        </div>
+        <div id="drawer-body"></div>
+      </aside>
+
+      <!-- 하단 메뉴 -->
+      <nav id="hud-bottom">
+        <button class="nav-btn" data-panel="upgrade"><span class="ico"><img class="ico-img" src="./assets/icons/ui/upgrade.png" alt="" draggable="false"></span>업그레이드</button>
+        <button class="nav-btn" data-panel="bag"><span class="ico"><img class="ico-img" src="./assets/icons/ui/bag.png" alt="" draggable="false"></span>가방</button>
+        <button class="nav-btn" data-open="almanac"><span class="ico"><img class="ico-img" src="./assets/icons/ui/codex.png" alt="" draggable="false"></span>도감</button>
+        <button class="nav-btn" data-open="decor"><span class="ico"><img class="ico-img" src="./assets/icons/ui/decor.png" alt="" draggable="false"></span>꾸미기</button>
+      </nav>
+
+      <!-- 꾸미기 모드 바 (카탈로그 · 보관함 · 배치/선택 조작) -->
+      <section id="decor-bar" class="hidden"></section>
+
+      <div id="modal-layer"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
