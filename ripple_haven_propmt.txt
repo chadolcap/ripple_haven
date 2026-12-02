@@ -4,6 +4,9 @@
 
 https://chadolcap.github.io/ripple_haven/
 
+
+rh_debug.gold(500)
+
 물결 위 작은 쉼터 (영문: Ripple Haven)
 웹과 모바일 브라우저에서 모두 플레이 가능한 2D 아이소메트릭 뷰 기반의
 '낚시·채집 도감 수집형 방치형 게임' 프로토타입을 만들어줘.
@@ -524,7 +527,7 @@ Isolated on a solid light-green background, 3D model render, high angle perspect
 
 
 ===============================================
-fox_idle.png 를 기본으로 하여 fox_cheer, fox_inspect 이미지 변경
+penguin_idle.png 를 기본으로 하여 penguin_cheer, penguin_inspect 이미지 변경
 
 
 cat_idle.png 를 기본으로 하여 cat_cheer 이미지 변경
@@ -538,3 +541,11 @@ tent_blue.png 이미지를 기반으로 tent_orange, tent_yellow 이미지 생�
 
 
 
+#꾸미기 아이템 정리
+-현재 아이템들을 통일하자
+-민트 텐트 제거
+-채집, 낚시, 벌목 속도 증가 아이템 각 1개씩 : 파랑텐트, 주황텐트, 노랑텐트 : 가격 700
+-채집, 낚시, 벌목 가치 증가 아이템 각 1개씩 : 꽃화단, 미끼부스, 통나무벤치 : 가격 1.5K
+-채집, 낚시, 벌목 희귀 획득 아이템 각 1개씩 : 안내표지판, 대나무통발, 나무그늘해먹 : 가격 12.0K
+-전체 속도 증가 : 캠핑 랜턴 : 가격 21K
+-전체 가치 증가 : 

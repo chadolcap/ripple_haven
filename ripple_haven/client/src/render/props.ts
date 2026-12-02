@@ -471,33 +471,33 @@ function DrawIsoBox(
   FillPolygon(ctx, [P(-ha, -hb, h), P(ha, -hb, h), P(ha, hb, h), P(-ha, hb, h)], top);
 }
 
-/** 통나무 벤치 (2×1, col 방향으로 긴 벤치). 뒷면은 등받이가 앉는 판 앞을 가린다 */
+/** 통나무 벤치 (1×1, col 방향으로 조금 긴 벤치 — 예전 2×1 에서 길이만 줄임). 뒷면은 등받이가 앉는 판 앞을 가린다 */
 export function DrawBench(ctx: CanvasRenderingContext2D, x: number, y: number, back_view: boolean = false): void {
-  DrawShadow(ctx, x, y + 2, 34, 13);
+  DrawShadow(ctx, x, y + 2, 20, 10);
   const DrawBackrest = () => {
     const back = IsoPt(x, y, 0, back_view ? 0.2 : -0.2, 0);
     // 등받이 기둥 + 등받이
-    for (const a of [-0.68, 0.68]) {
+    for (const a of [-0.33, 0.33]) {
       const p = IsoPt(back.x, back.y, a, 0, 0);
       DrawIsoBox(ctx, p.x, p.y, 0.05, 0.04, 26, '#8a5d36', '#7a5030', '#6a4528');
     }
-    DrawIsoBox(ctx, back.x, back.y, 0.82, 0.04, 8, back_view ? '#c48d52' : '#d39a5c', back_view ? '#9a6a40' : '#b07a4a', '#9a6a40', 16);
+    DrawIsoBox(ctx, back.x, back.y, 0.4, 0.04, 8, back_view ? '#c48d52' : '#d39a5c', back_view ? '#9a6a40' : '#b07a4a', '#9a6a40', 16);
   };
   if (!back_view) {
     DrawBackrest();
   }
   // 다리
-  for (const a of [-0.65, 0.65]) {
+  for (const a of [-0.31, 0.31]) {
     const p = IsoPt(x, y, a, 0.12, 0);
     DrawIsoBox(ctx, p.x, p.y, 0.05, 0.05, 9, '#8a5d36', '#7a5030', '#6a4528');
   }
   // 앉는 판
-  DrawIsoBox(ctx, x, y, 0.85, 0.24, 4, '#e2ad72', '#b9824f', '#9a6a40', 9);
+  DrawIsoBox(ctx, x, y, 0.42, 0.24, 4, '#e2ad72', '#b9824f', '#9a6a40', 9);
   ctx.strokeStyle = 'rgba(140,90,50,0.35)';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  const s0 = IsoPt(x, y, -0.8, 0, 13);
-  const s1 = IsoPt(x, y, 0.8, 0, 13);
+  const s0 = IsoPt(x, y, -0.38, 0, 13);
+  const s1 = IsoPt(x, y, 0.38, 0, 13);
   ctx.moveTo(s0.x, s0.y);
   ctx.lineTo(s1.x, s1.y);
   ctx.stroke();
@@ -574,8 +574,16 @@ export function DrawFlowerBed(ctx: CanvasRenderingContext2D, x: number, y: numbe
   }
 }
 
-/** 안내 표지판 (화살표 판자 2장). 뒷면은 화살표 방향이 반대이고 글씨 없이 못만 보이며, 기둥이 판자 앞에 온다 */
+/** 안내 표지판 (2×1) — 표지판 기둥 2개를 col 방향으로 나란히 세운다. 먼 쪽(col -)부터 그린다 */
 export function DrawSignpost(ctx: CanvasRenderingContext2D, x: number, y: number, back: boolean = false): void {
+  for (const a of [-0.5, 0.5]) {
+    const p = IsoPt(x, y, a, 0, 0);
+    DrawSignpostSingle(ctx, p.x, p.y, back);
+  }
+}
+
+/** 안내 표지판 1개 (화살표 판자 2장). 뒷면은 화살표 방향이 반대이고 글씨 없이 못만 보이며, 기둥이 판자 앞에 온다 */
+function DrawSignpostSingle(ctx: CanvasRenderingContext2D, x: number, y: number, back: boolean = false): void {
   DrawShadow(ctx, x, y + 1, 9, 3.5);
   const DrawPost = () => FillClayRoundRect(ctx, x - 2, y - 33, 4, 34, 2, '#8a5d36');
   const Board = (pts: Vec2[], fill: string) => {
@@ -611,12 +619,12 @@ export function DrawSignpost(ctx: CanvasRenderingContext2D, x: number, y: number
   FillClayCircle(ctx, x, y - 34, 2.6, '#7a5030');
 }
 
-/** 대나무 통발 (누운 원통 + 부표). 뒷면은 입구 대신 막힌 끝이 보이고 부표가 앞쪽에 온다 */
+/** 대나무 통발 (2×1 — col 방향으로 길게 누운 원통 + 부표). 뒷면은 입구 대신 막힌 끝이 보이고 부표가 앞쪽에 온다 */
 export function DrawFishTrap(ctx: CanvasRenderingContext2D, x: number, y: number, back: boolean = false): void {
-  DrawShadow(ctx, x, y + 2, 17, 6.5);
+  DrawShadow(ctx, x, y + 2, 32, 11);
   const DrawBuoy = (b: number) => {
-    const tie = IsoPt(x, y, -0.1, 0, 15);
-    const buoy = IsoPt(x, y, -0.2, b, 3);
+    const tie = IsoPt(x, y, -0.3, 0, 15);
+    const buoy = IsoPt(x, y, -0.45, b, 3);
     ctx.strokeStyle = '#efe2c4';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -629,8 +637,8 @@ export function DrawFishTrap(ctx: CanvasRenderingContext2D, x: number, y: number
     ctx.fillStyle = '#e8473f';
     ctx.fill();
   };
-  const p0 = IsoPt(x, y, -0.3, 0, 8);
-  const p1 = IsoPt(x, y, 0.3, 0, 8);
+  const p0 = IsoPt(x, y, -0.75, 0, 8);
+  const p1 = IsoPt(x, y, 0.75, 0, 8);
   ctx.lineCap = 'round';
   ctx.strokeStyle = '#b48a55';
   ctx.lineWidth = 15;
@@ -647,13 +655,13 @@ export function DrawFishTrap(ctx: CanvasRenderingContext2D, x: number, y: number
   // 대나무 테
   ctx.strokeStyle = '#8f6a3e';
   ctx.lineWidth = 1.4;
-  for (const a of [-0.24, -0.08, 0.08, 0.24]) {
+  for (const a of [-0.66, -0.45, -0.24, -0.03, 0.18, 0.39, 0.6]) {
     const p = IsoPt(x, y, a, 0, 8);
     ctx.beginPath();
     ctx.ellipse(p.x, p.y, 2.6, 7.4, 0.46, 0, Math.PI * 2);
     ctx.stroke();
   }
-  const end = IsoPt(x, y, 0.34, 0, 8);
+  const end = IsoPt(x, y, 0.79, 0, 8);
   if (back) {
     // 막힌 끝 (엮은 마개)
     ctx.beginPath();

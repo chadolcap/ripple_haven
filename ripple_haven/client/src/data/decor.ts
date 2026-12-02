@@ -10,11 +10,11 @@ import type { BonusTarget, BonusType, DecorDef } from '../core/types';
  * ※ 이전 버전의 lantern / flower_bed / fish_statue / bench / tent_mint id 는 그대로 유지한다
  */
 export const DECOR_DEFS: DecorDef[] = [
-  { id: 'bench', name: '통나무 벤치', desc: '쉬어 가는 손님들이 늘어 값을 후하게 쳐 줘요.', cost: DECOR_BALANCE.bench.cost, footprint: { w: 2, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.bench.bonus_value, bonus_target: 'all' },
+  { id: 'bench', name: '통나무 벤치', desc: '쉬어 가는 손님들이 늘어 값을 후하게 쳐 줘요.', cost: DECOR_BALANCE.bench.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.bench.bonus_value, bonus_target: 'all' },
   { id: 'lantern', name: '캠핑 랜턴', desc: '밤에도 환해서 작업이 빨라져요.', cost: DECOR_BALANCE.lantern.cost, footprint: { w: 1, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.lantern.bonus_value, bonus_target: 'all' },
   { id: 'flower_bed', name: '꽃 화단', desc: '벌레와 나비가 모여들어 희귀 채집물이 늘어요.', cost: DECOR_BALANCE.flower_bed.cost, footprint: { w: 1, h: 1 }, bonus_type: 'luck', bonus_value: DECOR_BALANCE.flower_bed.bonus_value, bonus_target: 'gathering' },
-  { id: 'signpost', name: '안내 표지판', desc: '길을 헤매지 않아 채집이 빨라져요.', cost: DECOR_BALANCE.signpost.cost, footprint: { w: 1, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.signpost.bonus_value, bonus_target: 'gathering' },
-  { id: 'fish_trap', name: '대나무 통발', desc: '물고기가 저절로 모여 낚시가 빨라져요.', cost: DECOR_BALANCE.fish_trap.cost, footprint: { w: 1, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.fish_trap.bonus_value, bonus_target: 'fishing' },
+  { id: 'signpost', name: '안내 표지판', desc: '길을 헤매지 않아 채집이 빨라져요.', cost: DECOR_BALANCE.signpost.cost, footprint: { w: 2, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.signpost.bonus_value, bonus_target: 'gathering' },
+  { id: 'fish_trap', name: '대나무 통발', desc: '물고기가 저절로 모여 낚시가 빨라져요.', cost: DECOR_BALANCE.fish_trap.cost, footprint: { w: 2, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.fish_trap.bonus_value, bonus_target: 'fishing' },
   { id: 'tent_yellow', name: '노랑 텐트', desc: '햇살 같은 텐트에서 쉬면 채집물을 더 비싸게 팔아요.', cost: DECOR_BALANCE.tent_yellow.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.tent_yellow.bonus_value, bonus_target: 'gathering' },
   { id: 'tent_blue', name: '파랑 텐트', desc: '바닷가에서 푹 자고 나면 낚시가 빨라져요.', cost: DECOR_BALANCE.tent_blue.cost, footprint: { w: 1, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.tent_blue.bonus_value, bonus_target: 'fishing' },
   { id: 'tent_mint', name: '민트 텐트', desc: '푹 쉬고 나면 흥정 솜씨가 좋아져요.', cost: DECOR_BALANCE.tent_mint.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.tent_mint.bonus_value, bonus_target: 'all' },

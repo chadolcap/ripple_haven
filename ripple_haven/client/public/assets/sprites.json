@@ -288,17 +288,17 @@
   },
   "decor_bench": {
     "file": "props/decor_bench.png",
-    "w": 72,
-    "h": 58.5,
-    "ax": 36,
-    "ay": 42.5
+    "w": 45,
+    "h": 50,
+    "ax": 22.5,
+    "ay": 37
   },
   "decor_bench_back": {
     "file": "props/decor_bench_back.png",
-    "w": 72,
-    "h": 53,
-    "ax": 36,
-    "ay": 36.5
+    "w": 45,
+    "h": 43.5,
+    "ax": 22.5,
+    "ay": 30.5
   },
   "decor_lantern": {
     "file": "props/decor_lantern.png",
@@ -330,31 +330,31 @@
   },
   "decor_signpost": {
     "file": "props/decor_signpost.png",
-    "w": 34,
-    "h": 43.5,
-    "ax": 17,
-    "ay": 38
+    "w": 66,
+    "h": 59.5,
+    "ax": 33,
+    "ay": 46
   },
   "decor_signpost_back": {
     "file": "props/decor_signpost_back.png",
-    "w": 34,
-    "h": 43.5,
-    "ax": 17,
-    "ay": 38
+    "w": 66,
+    "h": 59.5,
+    "ax": 33,
+    "ay": 46
   },
   "decor_fish_trap": {
     "file": "props/decor_fish_trap.png",
-    "w": 37,
-    "h": 31.5,
-    "ax": 18.5,
-    "ay": 22
+    "w": 66,
+    "h": 42.5,
+    "ax": 33,
+    "ay": 28.5
   },
   "decor_fish_trap_back": {
     "file": "props/decor_fish_trap_back.png",
-    "w": 41.5,
-    "h": 31,
-    "ax": 23,
-    "ay": 21.5
+    "w": 66,
+    "h": 42.5,
+    "ax": 33,
+    "ay": 28.5
   },
   "decor_tent_yellow": {
     "file": "props/decor_tent_yellow.png",

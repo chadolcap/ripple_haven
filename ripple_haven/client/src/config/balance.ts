@@ -186,7 +186,7 @@ export const LOOT_POOLS: Record<string, LootEntry[]> = {
 
 /** 데코 구매가와 패시브 보너스 값 (보너스 종류·대상은 data/decor.ts) */
 export const DECOR_BALANCE: Record<string, { cost: number; bonus_value: number }> = {
-  bench: { cost: 200, bonus_value: 0.04 },
+  bench: { cost: 150, bonus_value: 0.04 }, // 2칸 → 1칸으로 줄이면서 200 → 150
   lantern: { cost: 450, bonus_value: 0.03 },
   flower_bed: { cost: 700, bonus_value: 0.08 },
   signpost: { cost: 1000, bonus_value: 0.05 },
