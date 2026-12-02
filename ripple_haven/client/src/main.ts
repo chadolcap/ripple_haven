@@ -975,8 +975,9 @@ async function Boot(): Promise<void> {
       }
       return `칸 좌표 표시 ${on ? '켬' : '끔'}`;
     };
+    // 로컬 실행(개발 서버)에서는 기본으로 켠다 — 직접 끈 경우('0' 저장)에만 꺼진 상태로 시작
     const coords_param = new URLSearchParams(location.search).get('coords');
-    SetCoords(coords_param !== null ? coords_param === '1' : localStorage.getItem(COORDS_KEY) === '1');
+    SetCoords(coords_param !== null ? coords_param === '1' : localStorage.getItem(COORDS_KEY) !== '0');
     window.addEventListener('keydown', (e) => {
       const target = e.target as HTMLElement | null;
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || decor_edit.active || target?.closest('input, textarea, select')) {

@@ -14,7 +14,7 @@
 
 키 규칙은 `src/render/assets.ts`의 `CharacterSpriteKey` / `TileSpriteKey` / `FaceSpriteKey` / `DecorSpriteId` / `FrameSpriteKey`, 아이템 아이콘은 `ItemDef.icon_key`에 있다.
 
-## 캐릭터 (운영자·동물 도우미) — 33개
+## 캐릭터 (운영자·동물 도우미) — 37개
 
 | spriteKey | 파일 | 게임 크기 (w×h) | 발 위치 (ax, ay) | PNG 픽셀 | 출처 | 비고 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -41,6 +41,10 @@
 | `fox_fish` | `characters/fox_fish.png` | 33.6×43 | 21.7, 40.8 | 57×73 | 직접 제작 | 왼쪽을 봄 · 낚싯대 끝 (-23.4, -29.2) |
 | `fox_idle` | `characters/fox_idle.png` | 23.8×40.1 | 9.8, 39.3 | 80×135 | 직접 제작 | 왼쪽을 봄 |
 | `fox_inspect` | `characters/fox_inspect.png` | 38.6×39.8 | 23.5, 39 | 130×134 | 직접 제작 | 왼쪽을 봄 |
+| `penguin_cheer` | `characters/penguin_cheer.png` | 31.2×38 | 18.7, 37.2 | 60×73 | 직접 제작 | 왼쪽을 봄 |
+| `penguin_fish` | `characters/penguin_fish.png` | 32.7×34.7 | 24.1, 32.4 | 51×54 | 직접 제작 | 왼쪽을 봄 · 낚싯대 끝 (-20.9, -26) |
+| `penguin_idle` | `characters/penguin_idle.png` | 25×38 | 12.5, 37.2 | 48×73 | 직접 제작 | 왼쪽을 봄 |
+| `penguin_inspect` | `characters/penguin_inspect.png` | 38.5×38 | 26, 37.2 | 74×73 | 직접 제작 | 왼쪽을 봄 |
 | `rabbit_cheer` | `characters/rabbit_cheer.png` | 37.2×55.1 | 19.3, 54.2 | 56×83 | 직접 제작 | 왼쪽을 봄 |
 | `rabbit_fish` | `characters/rabbit_fish.png` | 42.5×52 | 32.3, 49.6 | 54×66 | 직접 제작 | 왼쪽을 봄 · 낚싯대 끝 (-29.9, -33.1) |
 | `rabbit_idle` | `characters/rabbit_idle.png` | 29.2×48.5 | 14, 47.5 | 44×73 | 직접 제작 | 왼쪽을 봄 |
@@ -172,7 +176,7 @@
 | `whale_shark` | `icons/items/whale_shark.png` | 128×128 | 고래상어 (`whale_shark`) |
 | `wildflower` | `icons/items/wildflower.png` | 128×128 | 들꽃 (`wildflower`) |
 
-## UI 아이콘 — 58개
+## UI 아이콘 — 59개
 
 128×128 PNG, 투명 배경. 화면에서는 16~48px로 줄여 그린다.
 
@@ -202,6 +206,7 @@
 | `helper_bear` | `icons/ui/helper_bear.png` | 128×128 |  |
 | `helper_dog` | `icons/ui/helper_dog.png` | 128×128 |  |
 | `helper_fox` | `icons/ui/helper_fox.png` | 128×128 |  |
+| `helper_penguin` | `icons/ui/helper_penguin.png` | 128×128 |  |
 | `helper_rabbit` | `icons/ui/helper_rabbit.png` | 128×128 |  |
 | `helper_squirrel` | `icons/ui/helper_squirrel.png` | 128×128 |  |
 | `leaf` | `icons/ui/leaf.png` | 128×128 |  |

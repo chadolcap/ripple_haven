@@ -21,7 +21,7 @@
  *   rh_debug.event('fish', 2)  이벤트 강제 진행 ('all' = 두 상점, null = 해제)
  *   rh_debug.clock('14:05')    이벤트 계산용 가상 시각 (null = 실제 시각)
  *   rh_debug.notice()          오늘의 이벤트 알림 다시 보기
- *   rh_debug.coords()          칸 좌표 표시 켜기/끄기 (true/false 로 지정 가능) — 수정 요청 위치를 좌표로 말할 때
+ *   rh_debug.coords()          칸 좌표 표시 켜기/끄기 (true/false 로 지정 가능) — 수정 요청 위치를 좌표로 말할 때 (개발 서버에서는 기본 켬)
  *
  * 긴 시간의 성장 곡선은 브라우저 대신 `npm run simulate` 로 확인한다 (scripts/simulate.mjs).
  */

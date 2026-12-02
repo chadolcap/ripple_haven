@@ -124,7 +124,7 @@ export function SpriteUrl(id: string): string {
   return info ? ASSET_BASE + info.file : UiIconUrl('unknown');
 }
 
-const HELPER_SPECIES: HelperSpecies[] = ['bear', 'rabbit', 'squirrel', 'fox', 'dog'];
+const HELPER_SPECIES: HelperSpecies[] = ['bear', 'rabbit', 'squirrel', 'fox', 'dog', 'penguin'];
 
 const images = new Map<string, HTMLImageElement>();
 const missing = new Set<string>();

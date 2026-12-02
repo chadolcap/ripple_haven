@@ -1203,7 +1203,8 @@ export class Renderer {
   }
 
   private BobberPos(def: SpotDef): Vec2 {
-    return WorldToScreen(def.tile.col + 0.5, def.tile.row + 0.5, GetTileZ(def.tile.col, def.tile.row));
+    const off = def.bobber_offset ?? { col: 0, row: 0 };
+    return WorldToScreen(def.tile.col + 0.5 + off.col, def.tile.row + 0.5 + off.row, GetTileZ(def.tile.col, def.tile.row));
   }
 
   private FacingTo(fx: number, fy: number, tx: number, ty: number): 1 | -1 {
@@ -1276,7 +1277,8 @@ export class Renderer {
       if (!st) {
         continue;
       }
-      const b = WorldToScreen(def.tile.col + 0.5, def.tile.row + 0.5, GetStandZ(def.tile.col, def.tile.row));
+      const mt = def.marker_tile ?? def.tile;
+      const b = WorldToScreen(mt.col + 0.5, mt.row + 0.5, GetStandZ(mt.col, mt.row));
       const v = cam.BoardToView(b.x, b.y);
       const mx = v.x;
       const my = v.y - ((30 + SPOT_KIND_INFO[def.kind].marker_lift) * Math.min(cam.zoom, 1.6) + 20 * ms);

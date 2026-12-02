@@ -9,16 +9,26 @@ import { LOOT_POOLS } from './lootPools';
  * - 진행 시간·드롭 풀·해금 여부는 config/spotConfig.ts, 드롭 풀 내용은 data/lootPools.ts 에서 관리한다
  *   (드롭 풀의 weight 를 생략하면 아이템의 weight(data/items.ts)를 쓴다)
  */
-type SpotPlacement = Pick<SpotDef, 'id' | 'name' | 'tile' | 'stand_tile' | 'helper' | 'trees'>;
+type SpotPlacement = Pick<SpotDef, 'id' | 'name' | 'tile' | 'stand_tile' | 'marker_tile' | 'bobber_offset' | 'helper' | 'trees'>;
 
 const SPOT_PLACEMENTS: SpotPlacement[] = [
   // 맵 정리: 호수를 없애면서 왼쪽 해안 「개울 어귀」로 → 다시 맵 맨 위 꼭짓점 고지대 「해안 절벽」으로 옮김
   // (절벽 위에서 바다로 낚싯줄을 드리운다). id 'pond' 는 세이브·드롭 풀 호환을 위해 그대로 둔다
-  { id: 'pond', name: '해안 절벽', tile: { col: 1, row: 1 }, stand_tile: { col: 2, row: 1 }, helper: 'bear' },
-  { id: 'dock', name: '나무 부두', tile: { col: 15, row: 10 }, stand_tile: { col: 15, row: 9 }, helper: 'rabbit' },
+  // 마커는 절벽 위 (2,1) 에 띄운다 — 물 칸 (1,1) 기준이면 낮게 그려져 (2,2) 위 마커처럼 보였다
+  // 찌도 (1,1) 가운데면 (2,2) 잔디 위에 찍혀 보여서 바깥 바다(화면 왼쪽 위) 쪽으로 민다
+  {
+    id: 'pond',
+    name: '해안 절벽',
+    tile: { col: 1, row: 1 },
+    stand_tile: { col: 2, row: 1 },
+    marker_tile: { col: 2, row: 1 },
+    bobber_offset: { col: -0.8, row: -0.45 },
+    helper: 'penguin', // 알바: 곰 → 펭귄
+  },
+  { id: 'dock', name: '나무 부두', tile: { col: 12, row: 13 }, stand_tile: { col: 12, row: 12 }, helper: 'rabbit' }, // (15,9) → 남쪽 해안 (12,12)
   { id: 'beach', name: '모래 해변', tile: { col: 5, row: 13 }, stand_tile: { col: 5, row: 12 }, helper: 'fox' },
   // 꾸미기 공간 정리: 스팟은 섬 가장자리로 모으고 가운데는 꾸미기 광장으로 비운다
-  { id: 'flower_bush', name: '꽃 덤불', tile: { col: 12, row: 11 }, stand_tile: { col: 11, row: 11 }, helper: 'squirrel' }, // (9,8) → 남동쪽 해안
+  { id: 'flower_bush', name: '꽃 덤불', tile: { col: 14, row: 8 }, stand_tile: { col: 13, row: 8 }, helper: 'squirrel' }, // (9,8) → 남동쪽 해안 (12,11) → 동쪽 해안 (14,8)
   { id: 'rocky_shore', name: '바위 해안', tile: { col: 2, row: 9 }, stand_tile: { col: 3, row: 9 }, helper: 'rabbit' },
   { id: 'pine_forest', name: '침엽수 숲', tile: { col: 14, row: 6 }, stand_tile: { col: 13, row: 6 }, helper: 'dog' }, // (10,3) → 오른쪽 숲 가장자리
   // 벌목장: 해안선 소나무 숲 안쪽의 나무 한 그루 (13,3) 를 베고 다시 자라게 한다 (예전 「벌목 터」·소나무 1~7 세이브는 id 'lumber' 로 이어짐)

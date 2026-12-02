@@ -208,7 +208,7 @@ AddJob('characters', 'caretaker_walk_1', (ctx) => DrawCaretaker(ctx, 0, 0, (3 * 
 AddJob('characters', 'caretaker_rod', (ctx) => DrawCaretaker(ctx, 0, 0, 0, { walking: false, facing: 1, tool: 'rod' }));
 AddJob('characters', 'caretaker_net', (ctx) => DrawCaretaker(ctx, 0, 0, 0, { walking: false, facing: 1, tool: 'net' }));
 
-const SPECIES: HelperSpecies[] = ['bear', 'rabbit', 'squirrel', 'fox', 'dog'];
+const SPECIES: HelperSpecies[] = ['bear', 'rabbit', 'squirrel', 'fox', 'dog', 'penguin']; // penguin_* 그림은 custom 이라 덮어쓰지 않음 (아이콘만 생성)
 const ACTIONS: AnimalAction[] = ['idle', 'fish', 'inspect', 'cheer'];
 for (const species of SPECIES) {
   for (const action of ACTIONS) {

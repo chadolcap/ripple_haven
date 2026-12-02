@@ -739,6 +739,46 @@
     "facing": "left",
     "source": "custom"
   },
+  "penguin_idle": {
+    "file": "characters/penguin_idle.png",
+    "w": 24.99,
+    "h": 38,
+    "ax": 12.49,
+    "ay": 37.22,
+    "facing": "left",
+    "source": "custom"
+  },
+  "penguin_fish": {
+    "file": "characters/penguin_fish.png",
+    "w": 32.74,
+    "h": 34.66,
+    "ax": 24.07,
+    "ay": 32.42,
+    "facing": "left",
+    "tip": [
+      -20.86,
+      -26
+    ],
+    "source": "custom"
+  },
+  "penguin_inspect": {
+    "file": "characters/penguin_inspect.png",
+    "w": 38.52,
+    "h": 38,
+    "ax": 26.03,
+    "ay": 37.22,
+    "facing": "left",
+    "source": "custom"
+  },
+  "penguin_cheer": {
+    "file": "characters/penguin_cheer.png",
+    "w": 31.23,
+    "h": 38,
+    "ax": 18.74,
+    "ay": 37.22,
+    "facing": "left",
+    "source": "custom"
+  },
   "raccoon_idle": {
     "file": "characters/raccoon_idle.png",
     "w": 25.88,

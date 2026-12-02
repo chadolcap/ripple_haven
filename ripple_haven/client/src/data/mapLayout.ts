@@ -18,10 +18,10 @@ export const MAP_ROWS: string[] = [
   '~-ggggggggggggg~', // 6
   '~-gggggggggggg-~', // 7
   '~-.gggggggggggg~', // 8
-  '~-..ggggggggggdd', // 9
+  '~-..gggggggggg-~', // 9  (나무 부두 (14,9)~(15,9) → 아래 해안 (11,12)~(12,12) 로 옮김)
   '~--...gggggggg-~', // 10
   '~~--....ggggg-~~', // 11
-  '~~~--......--~~~', // 12
+  '~~~--......dd~~~', // 12 (나무 부두: 모래 (10,12) 에서 바다 쪽으로 2칸)
   '~~~~~------~~~~~', // 13
   '~~~~~~~~~~~~~~~~', // 14
   '~~~~~~~~~~~~~~~~', // 15
@@ -83,8 +83,8 @@ export const MAP_PROPS: PropDef[] = [
   { sprite: 'stump', col: 7, row: 6 },
   { sprite: 'bucket', col: 5, row: 7 },
 
-  // 꽃 덤불 스팟 (꾸미기 공간 정리: 가운데 (9,8) → 남동쪽 해안 가장자리 (12,11)). 주변 꽃은 비켜나는 장식으로 남김
-  { sprite: 'bush_flower', col: 12, row: 11 },
+  // 꽃 덤불 스팟 (꾸미기 공간 정리: 가운데 (9,8) → 남동쪽 해안 가장자리 (12,11) → 동쪽 해안 (14,8)). 주변 꽃은 비켜나는 장식으로 남김
+  { sprite: 'bush_flower', col: 14, row: 8 },
   { sprite: 'flower_pink', col: 10, row: 9 },
   { sprite: 'flower_purple', col: 12, row: 9 },
   { sprite: 'flower_yellow', col: 6, row: 8 },

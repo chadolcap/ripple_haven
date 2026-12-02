@@ -7,7 +7,7 @@
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type ItemCategory = 'fish' | 'gather' | 'wood'; // wood = 벌목으로 얻는 목재 (잡화점에서 판매)
 export type SpotKind = 'fishing' | 'gathering' | 'chopping'; // chopping = 벌목 (나무 베기)
-export type HelperSpecies = 'bear' | 'rabbit' | 'squirrel' | 'fox' | 'dog';
+export type HelperSpecies = 'bear' | 'rabbit' | 'squirrel' | 'fox' | 'dog' | 'penguin';
 export type UpgradeId = 'tool' | 'value' | 'auto' | 'rest' | 'bag';
 
 /**
@@ -59,6 +59,8 @@ export interface SpotDef {
   kind: SpotKind;
   tile: TilePos; // 상호작용·마커 위치 (낚시는 찌가 떨어지는 물 타일)
   stand_tile: TilePos; // 운영자·도우미가 서는 타일
+  marker_tile?: TilePos; // 마커(이모티콘)를 띄울 타일 — 생략하면 tile. 낮은 물 칸 마커가 앞쪽 높은 칸 위에 떠 보일 때 지정
+  bobber_offset?: { col: number; row: number }; // 찌 위치 보정(칸 단위, tile 가운데 기준) — 찌가 앞쪽 땅과 겹쳐 보일 때 바다 쪽으로 민다
   base_duration: number; // 1회 소요 시간(초)
   loot_pool_id: string; // 드롭 풀 id (data/lootPools.ts)
   loot_table: LootEntry[]; // loot_pool_id 로 연결된 드롭 풀
