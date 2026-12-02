@@ -1,23 +1,46 @@
-import type { ItemCategory, ItemDef, OfflineReport, SpotKind, UpgradeId } from '../core/types';
-import { ALMANAC_MILESTONES } from '../data/almanac';
+import { GAME_CONFIG } from '../config/gameConfig';
+import type { BonusTarget, BonusType, ItemCategory, ItemDef, OfflineReport, Rarity, SaveState, ShopType, SpotKind, UpgradeId } from '../core/types';
+import { BAG_BALANCE } from '../config/balance';
+import { NPC_LINES, STATION_DEFS, STATION_MAP } from '../data/stations';
+import { GetBagCount, GetBagFree, GetBasePrice, GetItemShop, GetSellPrice, GetShopItems, GetShopValue } from '../game/inventorySystem';
+import { FormatRemain, type ShopEventStatus, type TodayEvent } from '../services/eventSchedule';
+import { BackupFileName, ExportBackupText, ParseBackupText, type BackupPreview } from '../game/backup';
+import { GetOfflineCapHours } from '../game/offline';
+import { GetAutoBackupInfo, ReadCorruptOriginal } from '../game/save';
+import { ALMANAC_MILESTONES, ALMANAC_SETS } from '../data/almanac';
 import { BONUS_INFO, DECOR_DEFS, DECOR_MAP, DECOR_SELL_REFUND } from '../data/decor';
 import { ITEM_DEFS, ITEM_MAP, RARITY_INFO } from '../data/items';
-import { SPOT_DEFS, SPOT_MAP } from '../data/spots';
+import { ITEM_CATEGORY_LABEL, SPOT_DEFS, SPOT_KIND_INFO, SPOT_MAP } from '../data/spots';
 import { UPGRADE_DEFS } from '../data/upgrades';
-import { GetAlmanacEntry, GetAlmanacProgress, IsDiscovered, IsMilestoneReached } from '../game/almanacSystem';
-import { DescribeBonus, GetBonuses, GetSpotValueMul, SumBonuses } from '../game/bonusSystem';
+import {
+  CountClaimable,
+  CountUnseen,
+  FormatProgress,
+  GetAlmanacEntry,
+  GetAlmanacProgress,
+  IsDiscovered,
+  GetRewardProgress,
+  GetRewardState,
+  IsUnseen,
+  MarkAllSeen,
+  MarkSeen,
+} from '../game/almanacSystem';
+import { GetDropChances } from '../game/lootSystem';
+import { DescribeBonus, GetBonusBreakdown, GetBonuses, GetFinalStats, GetSpotLuck, GetSpotValueMul, SumBonuses } from '../game/bonusSystem';
 import { GetFootprintSize, type DecorEditState } from '../game/decorSystem';
 import { HELPER_NAME, type Game } from '../game/game';
 import { DecorSpriteId, HelperIconUrl, ItemIconUrl, SpriteUrl, UiIconUrl, UpgradeIconUrl } from '../render/assets';
 import { GetSpotDuration, GetSpotProgress, GetSpotRemainingSec } from '../game/spotSystem';
 import { DescribeUpgradeEffect, GetAutoDelaySec, GetUpgradeCost, GetValueMul } from '../game/upgradeSystem';
+import { PreviewUpgrade } from '../game/upgradePreview';
 import { EscapeHtml, FormatDuration, FormatNumber } from './format';
+import { FX_DENSITY_LABEL, VOLUME_STEPS, type ClientSettings, type FxDensity } from './settings';
 
 /**
  * DOM 기반 HUD
  * - 상단: 골드 / 도감 수집률 / 화면 맞춤 / 설정
  * - 하단: 메뉴(업그레이드, 가방, 도감, 꾸미기)
- * - 스팟 카드, 서랍 패널, 모달(오프라인·설정·도감), 꾸미기 바, 토스트
+ * - 스팟 카드, 서랍 패널, 모달(오프라인·설정·도감·생선가게·잡화점·오늘의 이벤트), 꾸미기 바, 토스트
  */
 export interface HudCallbacks {
   OnUnlockSpot(id: string): void;
@@ -27,6 +50,12 @@ export interface HudCallbacks {
   OnFitView(): void;
   OnSaveNow(): boolean;
   OnReset(): void;
+  // 오프라인 보상 / 백업
+  OnClaimOffline(): void;
+  OnClaimReward(reward_id: string | null): void; // 도감 보상 수령 (null = 모두 받기)
+  OnSettingsChange(next: ClientSettings): void; // 소리·연출 설정 변경 (저장·적용은 main)
+  OnRestoreSave(save: SaveState): void; // 백업 파일·붙여넣기로 복원
+  OnRestoreAutoBackup(): void; // 자동 백업 슬롯으로 되돌리기
   // 꾸미기
   OnToggleDecorMode(): void;
   OnDecorPick(decor_id: string, buy: boolean): void; // 보관함에서 꺼내 배치 시작 (buy = 구매 후 배치)
@@ -36,6 +65,16 @@ export interface HudCallbacks {
   OnDecorCancel(): void;
   OnDecorMove(): void;
   OnDecorRetrieve(): void;
+  // 생선가게 · 잡화점 · 이벤트 타임 (12차)
+  OnOpenStation(id: ShopType): void; // 가방 서랍 등에서 상점 열기 (운영자가 걸어가고 모달을 연다)
+  OnSellItems(shop: ShopType, list: Record<string, number> | null): void; // null = 그 상점 취급 품목 전부
+  GetShopStatus(shop: ShopType): ShopEventStatus; // 지금 이벤트 상태 (EventScheduleService — HUD 는 시계·일정을 모른다)
+  GetTodayEvents(): TodayEvent[]; // 오늘 일정 (입장 알림용)
+  OnEventNoticeSeen(): void; // 「오늘의 상점 이벤트」 확인 → 세이브에 오늘 날짜 기록
+}
+
+function PickLine(list: string[]): string {
+  return list[Math.floor(Math.random() * list.length)] ?? '';
 }
 
 type AlmanacTab = 'all' | ItemCategory | 'rewards';
@@ -44,12 +83,14 @@ const ALMANAC_TAB_LABEL: Record<AlmanacTab, string> = {
   all: '전체',
   fish: '어종',
   gather: '채집물',
+  wood: '목재',
   rewards: '수집 보상',
 };
 
 const CATEGORY_KIND: Record<ItemCategory, SpotKind> = {
   fish: 'fishing',
   gather: 'gathering',
+  wood: 'chopping',
 };
 
 type PanelId = 'upgrade' | 'bag';
@@ -68,6 +109,7 @@ function Img(url: string, cls: string = 'ico-img'): string {
 export interface ToastOptions {
   color?: string; // 테두리 색 (등급 색 등)
   icon?: string; // 앞에 붙는 PNG 아이콘 URL
+  action?: { label: string; on: () => void }; // 오른쪽 버튼 (예: 「도감 보기」) — 있으면 조금 더 오래 보인다
 }
 
 function Q<T extends HTMLElement>(sel: string): T {
@@ -78,10 +120,11 @@ function Q<T extends HTMLElement>(sel: string): T {
   return el;
 }
 
+/** 스팟 상태 표시 (IDLE / WORKING / COLLECTED=READY) */
 const PHASE_LABEL = {
-  IDLE: '대기 중',
+  IDLE: '대기',
   WORKING: '진행 중',
-  COLLECTED: '획득 완료',
+  COLLECTED: '수령 가능',
 } as const;
 
 export class Hud {
@@ -106,7 +149,15 @@ export class Hud {
   private modal_handler: ((action: string) => boolean | void) | null = null;
   private decor_state: DecorEditState | null = null;
   private almanac_tab: AlmanacTab = 'all';
-  private almanac_sel: string | null = null;
+  private almanac_rarity: Rarity | 'all' = 'all'; // 도감 등급 필터
+  private almanac_scroll = 0; // 상세 → 도감 복귀 시 스크롤 위치
+  private last_badge_key = ''; // 도감 배지 상태 (변경 시에만 DOM 갱신)
+  private last_bag_badge = ''; // 가방 배지 상태
+  private station_open: ShopType | null = null; // 열린 상점 모달
+  private station_key = ''; // 상점 모달 내용 상태 (바뀌면 다시 그림)
+  private station_line = ''; // 주인 대사
+  private shop_selected = new Set<string>(); // 「선택 판매」 체크
+  private event_notice_open = false; // 오늘의 상점 이벤트 모달이 열려 있는지
 
   constructor(private game: Game, private cb: HudCallbacks) {
     this.el_nav.addEventListener('click', (e) => {
@@ -164,6 +215,12 @@ export class Hud {
       this.RefreshDecor();
     });
     Q<HTMLButtonElement>('#btn-settings').addEventListener('click', () => this.ShowSettingsModal());
+    Q<HTMLButtonElement>('#btn-sound').addEventListener('click', () => {
+      // 빠른 음소거: 효과음·배경음을 함께 끄고 켠다
+      const s = this.client_settings;
+      const on = !(s.sfx || s.music);
+      this.ApplyClientSettings({ ...s, sfx: on, music: on });
+    });
     Q<HTMLButtonElement>('#btn-fit').addEventListener('click', () => this.cb.OnFitView());
     Q<HTMLDivElement>('#chip-collect').addEventListener('click', () => this.ShowAlmanac());
 
@@ -190,6 +247,8 @@ export class Hud {
       }
       if (btn.dataset.action === 'close-drawer') {
         this.TogglePanel(null);
+      } else if (btn.dataset.station) {
+        this.cb.OnOpenStation(btn.dataset.station as ShopType);
       } else if (btn.dataset.upgrade) {
         this.cb.OnBuyUpgrade(btn.dataset.upgrade as UpgradeId);
         this.Refresh();
@@ -206,6 +265,26 @@ export class Hud {
       if (!keep_open) {
         this.CloseModal();
       }
+    });
+
+    // 복원 모달: 파일을 고르면 내용을 입력란에 채운다
+    this.el_modal.addEventListener('change', (e) => {
+      const input = e.target as HTMLInputElement;
+      if (input.id !== 'restore-file' || !input.files || input.files.length === 0) {
+        return;
+      }
+      const file = input.files[0];
+      if (file.size > 2_000_000) {
+        this.SetRestoreMessage('파일이 너무 커요. 올바른 백업 파일인지 확인해 주세요.', true);
+        return;
+      }
+      file.text().then((text) => {
+        const area = this.el_modal.querySelector<HTMLTextAreaElement>('#restore-text');
+        if (area) {
+          area.value = text;
+        }
+        this.SetRestoreMessage(`「${file.name}」을(를) 불러왔어요. 「확인 후 복원」을 눌러 주세요.`, false);
+      }).catch(() => this.SetRestoreMessage('파일을 읽지 못했어요.', true));
     });
   }
 
@@ -241,6 +320,9 @@ export class Hud {
     this.UpdateCard(now);
     this.UpdateDrawer();
     this.UpdateDecorBar();
+    this.UpdateAlmanacBadge();
+    this.UpdateBagBadge();
+    this.UpdateStationModal();
   }
 
   /** 꾸미기 모드 상태 전달 (main 에서 상태가 바뀔 때마다 호출) */
@@ -256,29 +338,493 @@ export class Hud {
     this.UpdateDecorBar();
   }
 
-  /** 도감 모달 열기 (item_id 를 주면 해당 아이템 상세를 펼친다) */
-  ShowAlmanac(item_id: string | null = null): void {
-    if (item_id) {
-      this.almanac_sel = item_id;
-      const item = ITEM_MAP[item_id];
-      if (item && this.almanac_tab === 'rewards') {
-        this.almanac_tab = item.category;
+  // ── 생선가게 · 잡화점 · 이벤트 타임 (12차) ──
+
+  /** 상점 모달 열기 */
+  ShowStation(id: ShopType): void {
+    const def = STATION_MAP[id];
+    const lines = NPC_LINES[id];
+    const status = this.cb.GetShopStatus(id);
+    const has_items = Object.keys(GetShopItems(this.game.save, id)).length > 0;
+    this.station_line = PickLine(status.multiplier > 1 ? lines.event : has_items ? lines.greet : lines.empty);
+    this.shop_selected.clear();
+    this.ShowModal(UiIconUrl(def.icon), def.name, this.RenderStation(id), [{ label: '닫기', action: 'close', tone: 'primary' }], (action) => this.HandleStationAction(id, action), 'modal-wide station-modal');
+    this.station_open = id;
+    this.station_key = this.StationKey(id);
+  }
+
+  /** 판매 직후 주인 대사를 바꾼다 */
+  SayStation(id: ShopType, kind: 'done' | 'empty' | 'greet' | 'event'): void {
+    if (this.station_open === id) {
+      this.station_line = PickLine(NPC_LINES[id][kind]);
+      this.station_key = '';
+    }
+  }
+
+  /** 열린 상점 모달 (없으면 null) — 이벤트 시작·종료 때 내용을 다시 그리기 위함 */
+  GetOpenStation(): ShopType | null {
+    return this.station_open;
+  }
+
+  private HandleStationAction(id: ShopType, action: string): boolean | void {
+    if (action === 'close') {
+      return;
+    }
+    const save = this.game.save;
+    if (action === 'sell-all') {
+      this.cb.OnSellItems(id, null);
+      this.shop_selected.clear();
+    } else if (action === 'sell-sel') {
+      const list: Record<string, number> = {};
+      for (const item_id of this.shop_selected) {
+        if ((save.inventory[item_id] ?? 0) > 0) {
+          list[item_id] = save.inventory[item_id];
+        }
       }
+      this.cb.OnSellItems(id, list);
+      this.shop_selected.clear();
+    } else if (action === 'sel-all') {
+      Object.keys(GetShopItems(save, id)).forEach((item_id) => this.shop_selected.add(item_id));
+    } else if (action === 'sel-none') {
+      this.shop_selected.clear();
+    } else if (action.startsWith('sel:')) {
+      const item_id = action.slice(4);
+      if (this.shop_selected.has(item_id)) {
+        this.shop_selected.delete(item_id);
+      } else {
+        this.shop_selected.add(item_id);
+      }
+    } else if (action.startsWith('sell1:')) {
+      this.cb.OnSellItems(id, { [action.slice(6)]: 1 });
+    } else if (action.startsWith('sellall:')) {
+      const item_id = action.slice(8);
+      this.cb.OnSellItems(id, { [item_id]: save.inventory[item_id] ?? 0 });
+    }
+    this.RefreshStationBody(id);
+    return false;
+  }
+
+  /** 상점 모달 본문을 다시 그린다 (스크롤 위치 유지) */
+  private RefreshStationBody(id: ShopType): void {
+    const body = this.el_modal.querySelector<HTMLDivElement>('.modal-body');
+    const scroll = body?.scrollTop ?? 0;
+    this.SetModalBody(this.RenderStation(id));
+    if (body) {
+      body.scrollTop = scroll;
+    }
+    this.station_key = this.StationKey(id);
+  }
+
+  /** 상점 모달 내용이 바뀌었는지 판단하는 키 (남은 시간 글자는 키 없이 매 틱 갱신) */
+  private StationKey(id: ShopType): string {
+    const save = this.game.save;
+    const inv = Object.entries(save.inventory).map(([k, v]) => `${k}:${v}`).join(',');
+    const st = this.cb.GetShopStatus(id);
+    return `${id}|${inv}|${save.bagCapacity}|${[...this.shop_selected].join(',')}|${this.station_line}|${st.multiplier}|${st.active?.def.id ?? ''}|${st.next?.def.id ?? ''}`;
+  }
+
+  private UpdateStationModal(): void {
+    if (this.event_notice_open) {
+      this.UpdateEventNoticeTimes();
+    }
+    const id = this.station_open;
+    if (!id) {
+      return;
+    }
+    if (!this.el_modal.querySelector('.station-modal')) {
+      this.station_open = null;
+      return;
+    }
+    const key = this.StationKey(id);
+    if (key !== this.station_key) {
+      this.RefreshStationBody(id);
+      return;
+    }
+    // 이벤트 남은 시간 · 시작까지 남은 시간 (글자만 바꾼다)
+    const st = this.cb.GetShopStatus(id);
+    const el = this.el_modal.querySelector<HTMLElement>('[data-role="event-remain"]');
+    if (el) {
+      el.textContent = st.active ? `${FormatRemain(st.active.remain_sec)} 남음` : st.next ? `${FormatRemain(st.next.remain_sec)} 뒤 시작` : '';
+    }
+  }
+
+  private RenderStation(id: ShopType): string {
+    const def = STATION_MAP[id];
+    const npc = `
+      <div class="npc-talk">
+        <span class="npc-face">${Img(UiIconUrl(def.npc_icon))}</span>
+        <div class="npc-bubble"><b>${EscapeHtml(def.npc_name)}</b><span>${EscapeHtml(this.station_line)}</span></div>
+      </div>`;
+    return npc + this.EventBanner(id) + this.RenderShop(id);
+  }
+
+  /** 이벤트 배너 — 진행 중(배율·남은 시간) / 다음 이벤트(시각·배율) / 오늘은 끝남 */
+  private EventBanner(id: ShopType): string {
+    const st = this.cb.GetShopStatus(id);
+    if (st.multiplier > 1) {
+      const title = st.active ? st.active.def.title : '고가 매입 (디버그)';
+      const time = st.active ? `${st.active.def.startTime}~${st.active.def.endTime}` : '강제 진행';
+      return `
+        <div class="event-banner on">
+          ${Img(UiIconUrl('event_on'))}
+          <div><b>${EscapeHtml(title)} 진행 중 · 단가 ×${st.multiplier}</b><small>${time} · <span data-role="event-remain">${st.active ? `${FormatRemain(st.active.remain_sec)} 남음` : ''}</span></small></div>
+        </div>`;
+    }
+    if (st.next) {
+      return `
+        <div class="event-banner">
+          ${Img(UiIconUrl('event_time'))}
+          <div><b>다음 이벤트 ${st.next.def.startTime}~${st.next.def.endTime} · 단가 ×${st.next.def.priceMultiplier}</b><small>${EscapeHtml(st.next.def.title)} · <span data-role="event-remain">${FormatRemain(st.next.remain_sec)} 뒤 시작</span></small></div>
+        </div>`;
+    }
+    return `<div class="event-banner off">${Img(UiIconUrl('event_time'))}<div><b>오늘 이벤트는 끝났어요</b><small>평소 단가로 언제든 팔 수 있어요</small></div></div>`;
+  }
+
+  private BagMeter(): string {
+    const save = this.game.save;
+    const count = GetBagCount(save);
+    const ratio = save.bagCapacity > 0 ? count / save.bagCapacity : 0;
+    const tone = ratio >= 1 ? 'full' : ratio >= 0.8 ? 'warn' : '';
+    return `
+      <div class="bag-meter ${tone}">
+        <span>${Img(UiIconUrl('bag'))} 가방 <b>${FormatNumber(count)}</b> / ${FormatNumber(save.bagCapacity)}</span>
+        <div class="bar"><div class="bar-fill" style="width:${Math.round(Math.min(1, ratio) * 100)}%"></div></div>
+      </div>`;
+  }
+
+  /** 상점 판매 목록 — 이 상점 취급 품목만. 이벤트 중이면 평소 단가에 줄을 긋고 이벤트 단가를 보여 준다 */
+  private RenderShop(id: ShopType): string {
+    const def = STATION_MAP[id];
+    const save = this.game.save;
+    const mul = this.cb.GetShopStatus(id).multiplier;
+    const items = GetShopItems(save, id);
+    const entries = Object.entries(items)
+      .sort((a, b) => RARITY_INFO[ITEM_MAP[b[0]].rarity].order - RARITY_INFO[ITEM_MAP[a[0]].rarity].order || GetBasePrice(save, b[0]) - GetBasePrice(save, a[0]));
+    let sel_count = 0;
+    let sel_gold = 0;
+    for (const item_id of this.shop_selected) {
+      const n = items[item_id] ?? 0;
+      sel_count += n;
+      sel_gold += n * GetSellPrice(save, item_id, mul);
+    }
+    const total = GetShopValue(save, id, mul);
+    const rows = entries.map(([item_id, n]) => {
+      const item = ITEM_MAP[item_id];
+      const rarity = RARITY_INFO[item.rarity];
+      const price = GetSellPrice(save, item_id, mul);
+      const base = GetBasePrice(save, item_id);
+      const on = this.shop_selected.has(item_id);
+      return `
+        <li class="shop-row ${on ? 'selected' : ''}">
+          <button class="sel-box" data-modal-action="sel:${item_id}" aria-pressed="${on}">${on ? '✓' : ''}</button>
+          <span class="it-icon" style="border-color:${rarity.color}">${Img(ItemIconUrl(item_id))}</span>
+          <span class="shop-name"><b>${EscapeHtml(item.name)}</b> ×${FormatNumber(n)}</span>
+          <span class="shop-price ${mul > 1 ? 'event' : ''}">${mul > 1 ? `<s>${FormatNumber(base)}</s>` : ''}${Img(UiIconUrl('coin'))}${FormatNumber(price)}<small> / 개</small></span>
+          <span class="shop-btns">
+            <button class="btn btn-plain mini" data-modal-action="sell1:${item_id}">1개</button>
+            <button class="btn btn-primary mini" data-modal-action="sellall:${item_id}">${FormatNumber(price * n)}</button>
+          </span>
+        </li>`;
+    }).join('');
+    const rec = save.shopState[id];
+    return `
+      ${this.BagMeter()}
+      <div class="shop-summary">${def.category_label} ${FormatNumber(entries.reduce((a, [, n]) => a + n, 0))}개 · 예상 총액 ${Img(UiIconUrl('coin'))} <b>${FormatNumber(total)}</b>${mul > 1 ? ` <span class="event-tag">${Img(UiIconUrl('event_on'))}×${mul}</span>` : ''}</div>
+      <div class="shop-actions">
+        <button class="btn btn-claim" data-modal-action="sell-all" ${entries.length ? '' : 'disabled'}>${def.category_label} 모두 판매 · ${FormatNumber(total)}</button>
+        <button class="btn btn-primary" data-modal-action="sell-sel" ${sel_count ? '' : 'disabled'}>선택 판매 ${sel_count ? `${FormatNumber(sel_count)}개 · ${FormatNumber(sel_gold)}` : ''}</button>
+        <button class="btn btn-plain" data-modal-action="${this.shop_selected.size ? 'sel-none' : 'sel-all'}" ${entries.length ? '' : 'disabled'}>${this.shop_selected.size ? '선택 해제' : '전체 선택'}</button>
+      </div>
+      ${rows ? `<ul class="item-list shop-list">${rows}</ul>` : `<p class="muted">가방에 팔 물건이 없어요. <small>(${def.category_label})</small></p>`}
+      <p class="muted small">단가 = 기본값 × 흥정 솜씨 · 꾸미기 · 도감 보너스${mul > 1 ? ` × 이벤트 ×${mul}` : ''}. 가방이 가득 찬 채로 수령하면 넘친 아이템은 평소 단가의 ${Math.round(BAG_BALANCE.overflow_sell_ratio * 100)}%로 바로 팔려요.</p>
+      <div class="station-foot">
+        <span>누적 판매 ${FormatNumber(rec.items_sold)}개 · ${Img(UiIconUrl('coin'))} ${FormatNumber(rec.total_sales)}${rec.event_sales > 0 ? ` (이벤트 보너스 ${FormatNumber(rec.event_sales)})` : ''}</span>
+      </div>`;
+  }
+
+  /**
+   * 오늘의 상점 이벤트 알림 (입장 시) — 오늘 일정과 진행 여부. 「확인」하면 오늘은 다시 모달로 띄우지 않는다
+   * 오늘 일정이 하나도 없으면 띄우지 않고 false
+   */
+  ShowEventNotice(): boolean {
+    const today = this.cb.GetTodayEvents();
+    if (today.length === 0) {
+      return false;
+    }
+    const rows = today.map((ev) => {
+      const def = STATION_MAP[ev.def.shopType];
+      const phase = ev.phase === 'active' ? '진행 중' : ev.phase === 'upcoming' ? '예정' : '종료';
+      return `
+        <li class="event-row ${ev.phase}">
+          <span class="it-icon">${Img(UiIconUrl(def.icon))}</span>
+          <span class="event-info"><b>${EscapeHtml(ev.def.title)}</b><small>${ev.def.startTime}~${ev.def.endTime} · 단가 ×${ev.def.priceMultiplier}</small></span>
+          <span class="event-phase ${ev.phase}">${phase}<small data-event-id="${EscapeHtml(ev.def.id)}">${ev.phase === 'ended' ? '' : FormatRemain(ev.remain_sec)}</small></span>
+        </li>`;
+    }).join('');
+    const active = today.filter((e) => e.phase === 'active');
+    const lead = active.length
+      ? `지금 <b>${active.map((e) => STATION_MAP[e.def.shopType].name).join(' · ')}</b>에서 고가 매입 중이에요!`
+      : today.some((e) => e.phase === 'upcoming')
+        ? '이벤트 시간에 팔면 평소보다 비싸게 팔 수 있어요.'
+        : '오늘 이벤트는 모두 끝났어요. 내일 다시 열려요.';
+    const body = `
+      <p class="event-lead">${lead}</p>
+      <ul class="item-list event-list">${rows}</ul>
+      <p class="muted small">시간은 이 기기의 시계 기준이에요. 가방에 담아 두었다가 이벤트 시간에 팔아 보세요.</p>`;
+    this.ShowModal(UiIconUrl('event_time'), '오늘의 상점 이벤트', body, [{ label: '확인', action: 'ack', tone: 'primary' }], () => {
+      this.cb.OnEventNoticeSeen();
+    });
+    this.event_notice_open = true;
+    return true;
+  }
+
+  /** 이벤트 알림 모달의 남은 시간 글자 갱신 */
+  private UpdateEventNoticeTimes(): void {
+    if (!this.el_modal.querySelector('[data-modal-action="ack"]')) {
+      this.event_notice_open = false;
+      return;
+    }
+    const today = this.cb.GetTodayEvents();
+    this.el_modal.querySelectorAll<HTMLElement>('[data-event-id]').forEach((el) => {
+      const ev = today.find((e) => e.def.id === el.dataset.eventId);
+      el.textContent = ev && ev.phase !== 'ended' ? FormatRemain(ev.remain_sec) : '';
+    });
+  }
+
+  /** 어떤 모달이든 열려 있는지 (입장 알림을 오프라인 보상 뒤로 미룰 때) */
+  IsModalOpen(): boolean {
+    return this.el_modal.childElementCount > 0;
+  }
+
+  /** 하단 「가방」 버튼 배지: 80% 이상이면 주황, 가득 차면 빨강 「가득」 */
+  private UpdateBagBadge(): void {
+    const save = this.game.save;
+    const count = GetBagCount(save);
+    const ratio = save.bagCapacity > 0 ? count / save.bagCapacity : 0;
+    const key = ratio >= 1 ? 'full' : ratio >= 0.8 ? `warn${count}` : 'none';
+    if (key === this.last_bag_badge) {
+      return;
+    }
+    this.last_bag_badge = key;
+    const btn = this.el_nav.querySelector<HTMLButtonElement>('button[data-panel="bag"]');
+    if (!btn) {
+      return;
+    }
+    let badge = btn.querySelector<HTMLSpanElement>('.nav-badge');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'nav-badge';
+      btn.appendChild(badge);
+    }
+    badge.hidden = key === 'none';
+    badge.textContent = ratio >= 1 ? '가득' : `${Math.round(ratio * 100)}%`;
+    badge.classList.toggle('bag-full', ratio >= 1);
+    badge.classList.toggle('bag-warn', ratio < 1);
+  }
+
+  /**
+   * 도감 모달 열기. item_id 를 주면 바로 그 아이템 상세 모달로.
+   * 상세 → 「도감으로」 돌아오면 탭·등급 필터·스크롤 위치가 그대로 유지된다.
+   */
+  ShowAlmanac(item_id: string | null = null): void {
+    if (item_id && ITEM_MAP[item_id]) {
+      this.ShowItemDetail(item_id);
+      return;
     }
     const progress = GetAlmanacProgress(this.game.save);
-    this.ShowModal(UiIconUrl('codex'), `도감 ${progress.found}/${progress.total}`, this.RenderAlmanac(), [{ label: '닫기', action: 'close', tone: 'primary' }], (action) => {
+    this.ShowModal(UiIconUrl('codex'), `도감 · ${FormatProgress(progress)}`, this.RenderAlmanac(), [{ label: '닫기', action: 'close', tone: 'primary' }], (action) => {
+      const body = this.el_modal.querySelector<HTMLDivElement>('.modal-body');
       if (action.startsWith('tab:')) {
         this.almanac_tab = action.slice(4) as AlmanacTab;
+        this.almanac_scroll = 0;
         this.SetModalBody(this.RenderAlmanac());
+        return false;
+      }
+      if (action.startsWith('rarity:')) {
+        this.almanac_rarity = action.slice(7) as Rarity | 'all';
+        this.almanac_scroll = 0;
+        this.SetModalBody(this.RenderAlmanac());
+        return false;
+      }
+      if (action === 'claim-all' || action.startsWith('claim:')) {
+        const body_scroll = body?.scrollTop ?? 0;
+        this.cb.OnClaimReward(action === 'claim-all' ? null : action.slice(6));
+        this.SetModalBody(this.RenderAlmanac());
+        if (body) {
+          body.scrollTop = body_scroll;
+        }
+        this.UpdateAlmanacBadge();
+        return false;
+      }
+      if (action === 'seen-all') {
+        MarkAllSeen(this.game.save);
+        this.SetModalBody(this.RenderAlmanac());
+        this.UpdateAlmanacBadge();
         return false;
       }
       if (action.startsWith('item:')) {
-        const id = action.slice(5);
-        this.almanac_sel = this.almanac_sel === id ? null : id;
-        this.SetModalBody(this.RenderAlmanac());
+        this.almanac_scroll = body?.scrollTop ?? 0;
+        this.ShowItemDetail(action.slice(5));
         return false;
       }
     }, 'modal-wide');
+    const body = this.el_modal.querySelector<HTMLDivElement>('.modal-body');
+    if (body && this.almanac_scroll > 0) {
+      body.scrollTop = this.almanac_scroll;
+    }
+  }
+
+  /** 도감의 「수집 보상」 탭을 바로 연다 (달성 알림의 「받으러 가기」) */
+  ShowAlmanacRewards(): void {
+    this.almanac_tab = 'rewards';
+    this.almanac_scroll = 0;
+    this.ShowAlmanac();
+  }
+
+  /** 현재 탭·등급 필터가 적용된 도감 목록 (상세에서 이전/다음 이동에도 사용) */
+  private GetAlmanacList(): ItemDef[] {
+    const tab = this.almanac_tab === 'rewards' ? 'all' : this.almanac_tab;
+    return ITEM_DEFS.filter((i) => (tab === 'all' || i.category === tab) && (this.almanac_rarity === 'all' || i.rarity === this.almanac_rarity))
+      .slice()
+      .sort((a, b) => a.category.localeCompare(b.category) || RARITY_INFO[a.rarity].order - RARITY_INFO[b.rarity].order);
+  }
+
+  /** 아이템 상세 모달 — 열면 NEW 배지가 해제된다 */
+  private ShowItemDetail(item_id: string): void {
+    const item = ITEM_MAP[item_id];
+    if (!item) {
+      return;
+    }
+    const save = this.game.save;
+    const was_new = IsUnseen(save, item_id);
+    MarkSeen(save, item_id);
+    this.UpdateAlmanacBadge();
+    const list = this.GetAlmanacList();
+    const idx = list.findIndex((i) => i.id === item_id);
+    const prev = idx > 0 ? list[idx - 1] : null;
+    const next = idx >= 0 && idx < list.length - 1 ? list[idx + 1] : null;
+    const found = IsDiscovered(save, item_id);
+    const body = `
+      ${this.RenderAlmanacDetail(item, was_new)}
+      <div class="alm-nav">
+        <button class="btn btn-plain" data-modal-action="${prev ? `item:${prev.id}` : 'noop'}" ${prev ? '' : 'disabled'}>◀ 이전</button>
+        <span class="alm-nav-pos">${idx >= 0 ? `${idx + 1} / ${list.length}` : ''}</span>
+        <button class="btn btn-plain" data-modal-action="${next ? `item:${next.id}` : 'noop'}" ${next ? '' : 'disabled'}>다음 ▶</button>
+      </div>`;
+    this.ShowModal(found ? ItemIconUrl(item_id) : UiIconUrl('unknown'), found ? item.name : '???', body, [
+      { label: '← 도감으로', action: 'back', tone: 'plain' },
+      { label: '닫기', action: 'close', tone: 'primary' },
+    ], (action) => {
+      if (action === 'back') {
+        this.ShowAlmanac();
+        return false;
+      }
+      if (action.startsWith('item:')) {
+        this.ShowItemDetail(action.slice(5));
+        return false;
+      }
+      if (action === 'noop') {
+        return false;
+      }
+    }, 'modal-wide');
+  }
+
+  /** 하단 「도감」 버튼·상단 수집률 칩 배지 = 새로 발견(미확인) 수 + 수령 가능한 도감 보상 수 */
+  private UpdateAlmanacBadge(): void {
+    const unseen = CountUnseen(this.game.save);
+    const claimable = CountClaimable(this.game.save);
+    const badge_key = `${unseen}|${claimable}`;
+    if (badge_key === this.last_badge_key) {
+      return;
+    }
+    this.last_badge_key = badge_key;
+    const total = unseen + claimable;
+    const btn = this.el_nav.querySelector<HTMLButtonElement>('button[data-open="almanac"]');
+    if (btn) {
+      let badge = btn.querySelector<HTMLSpanElement>('.nav-badge');
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'nav-badge';
+        btn.appendChild(badge);
+      }
+      badge.textContent = total > 9 ? '9+' : String(total);
+      badge.hidden = total === 0;
+      badge.classList.toggle('reward', claimable > 0);
+      btn.title = claimable > 0 ? `받을 수 있는 수집 보상 ${claimable}개` : '';
+    }
+    Q<HTMLDivElement>('#chip-collect').classList.toggle('has-new', total > 0);
+  }
+
+  /** 화면 가장자리에 색이 번졌다 사라지는 연출 (전설 획득 등) */
+  Flash(color: string): void {
+    const el = document.createElement('div');
+    el.className = 'screen-flash';
+    el.style.setProperty('--flash', color);
+    document.body.appendChild(el);
+    window.setTimeout(() => el.remove(), 1100);
+  }
+
+  // ── 소리 · 연출 설정 ──
+
+  private client_settings: ClientSettings = { sfx: true, music: true, volume: 0.7, fx_density: 'full' };
+
+  /** main 이 불러온 설정을 넘겨준다 (상단 소리 버튼 아이콘 갱신) */
+  SetClientSettings(s: ClientSettings): void {
+    this.client_settings = { ...s };
+    const on = s.sfx || s.music;
+    const btn = Q<HTMLButtonElement>('#btn-sound');
+    btn.title = on ? '소리 끄기' : '소리 켜기';
+    btn.classList.toggle('muted', !on);
+    const img = btn.querySelector<HTMLImageElement>('img');
+    if (img) {
+      img.src = UiIconUrl(on ? 'sound_on' : 'sound_off');
+    }
+  }
+
+  private ApplyClientSettings(next: ClientSettings): void {
+    this.SetClientSettings(next);
+    this.cb.OnSettingsChange(next);
+  }
+
+  private SoundSettingsHtml(): string {
+    const s = this.client_settings;
+    const Seg = (name: string, options: { value: string; label: string }[], current: string) =>
+      `<div class="seg">${options
+        .map((o) => `<button class="seg-btn ${o.value === current ? 'active' : ''}" data-modal-action="set:${name}:${o.value}">${o.label}</button>`)
+        .join('')}</div>`;
+    const OnOff = [{ value: 'on', label: '켜기' }, { value: 'off', label: '끄기' }];
+    const vol_idx = VOLUME_STEPS.reduce((best, v, i) => (Math.abs(v.value - s.volume) < Math.abs(VOLUME_STEPS[best].value - s.volume) ? i : best), 0);
+    return `
+      <h3 class="settings-title">${Img(UiIconUrl('sound_on'))} 소리 · 연출</h3>
+      <div class="settings-rows">
+        <span>효과음</span>${Seg('sfx', OnOff, s.sfx ? 'on' : 'off')}
+        <span>배경음</span>${Seg('music', OnOff, s.music ? 'on' : 'off')}
+        <span>음량</span>${Seg('volume', VOLUME_STEPS.map((v, i) => ({ value: String(i), label: v.label })), String(vol_idx))}
+        <span>연출</span>${Seg('fx', (Object.keys(FX_DENSITY_LABEL) as FxDensity[]).map((k) => ({ value: k, label: FX_DENSITY_LABEL[k] })), s.fx_density)}
+      </div>
+      <p class="muted">소리는 화면을 처음 누른 뒤부터 나와요 (브라우저 자동재생 정책). 연출 「줄임」은 자동 획득 연출을, 「최소」는 직접 조작과 희귀 이상만 보여 줘요.</p>`;
+  }
+
+  private HandleSettingAction(action: string): boolean {
+    if (!action.startsWith('set:')) {
+      return false;
+    }
+    const [, name, value] = action.split(':');
+    const s = { ...this.client_settings };
+    if (name === 'sfx') {
+      s.sfx = value === 'on';
+    } else if (name === 'music') {
+      s.music = value === 'on';
+    } else if (name === 'volume') {
+      s.volume = VOLUME_STEPS[Number(value)]?.value ?? s.volume;
+    } else if (name === 'fx' && value in FX_DENSITY_LABEL) {
+      s.fx_density = value as FxDensity;
+    }
+    this.ApplyClientSettings(s);
+    this.el_modal.querySelectorAll<HTMLButtonElement>(`[data-modal-action^="set:${name}:"]`).forEach((b) => {
+      b.classList.toggle('active', b.dataset.modalAction === action);
+    });
+    return true;
   }
 
   PulseGold(): void {
@@ -294,12 +840,25 @@ export class Hud {
       el.style.borderColor = opt.color;
     }
     el.innerHTML = `${opt.icon ? Img(opt.icon) : ''}<span>${EscapeHtml(text)}</span>`;
+    if (opt.action) {
+      const action = opt.action;
+      const btn = document.createElement('button');
+      btn.className = 'toast-action';
+      btn.textContent = action.label;
+      btn.addEventListener('click', () => {
+        action.on();
+        el.remove();
+      });
+      el.appendChild(btn);
+      el.classList.add('has-action');
+    }
     this.el_toasts.appendChild(el);
     while (this.el_toasts.children.length > 3) {
       this.el_toasts.firstElementChild?.remove();
     }
-    window.setTimeout(() => el.classList.add('out'), 2200);
-    window.setTimeout(() => el.remove(), 2600);
+    const life = opt.action ? 4200 : 2200;
+    window.setTimeout(() => el.classList.add('out'), life);
+    window.setTimeout(() => el.remove(), life + 400);
   }
 
   ShowOfflineModal(report: OfflineReport): void {
@@ -312,48 +871,211 @@ export class Hud {
           <span class="rarity" style="background:${rarity.color}">${rarity.label}</span><b>×${FormatNumber(count)}</b></li>`;
       })
       .join('');
-    const capped = report.elapsed_sec > report.capped_sec;
+    const capped = report.elapsed_sec > report.capped_sec + 1;
+    const now_cap = GetOfflineCapHours(this.game.save);
+    const item_total = Object.values(report.items).reduce((a, b) => a + b, 0);
+    const bag_free = GetBagFree(this.game.save);
+    const overflow = Math.max(0, item_total - bag_free);
     const body = `
       <p class="offline-time">자리를 비운 시간 <b>${FormatDuration(report.elapsed_sec)}</b>
-        ${capped ? `<br><small>최대 ${FormatDuration(report.capped_sec)}까지만 인정돼요</small>` : ''}</p>
-      <p class="offline-desc">동물 도우미 ${report.spot_count}마리가 열심히 일했어요!
+        ${capped ? `<br><small>최대 ${FormatDuration(report.capped_sec)}까지만 인정됐어요</small>` : ''}</p>
+      <p class="offline-desc">${report.spot_count > 0 ? `동물 도우미 ${report.spot_count}마리가 열심히 일했어요!` : '쉼터가 조용히 영업했어요!'}
         <small>(오프라인 효율 ${Math.round((report.effective_sec / Math.max(1, report.capped_sec)) * 100)}%)</small></p>
-      <div class="offline-gold">${Img(UiIconUrl('coin'))} +${FormatNumber(report.gold)}</div>
-      ${report.milestones.map((id) => {
-        const m = ALMANAC_MILESTONES.find((x) => x.id === id);
-        return m ? `<p class="offline-milestone">${Img(UiIconUrl('trophy'))} 도감 보상 달성: <b>${EscapeHtml(m.name)}</b> (${DescribeBonus(m.bonus_type, m.bonus_value, m.bonus_target)})</p>` : '';
-      }).join('')}
-      ${rows ? `<ul class="item-list">${rows}</ul>` : '<p class="muted">이번에는 수확이 없었어요.</p>'}`;
-    this.ShowModal(UiIconUrl('moon'), '다녀오셨군요!', body, [{ label: '받기', action: 'ok', tone: 'primary' }]);
+      ${report.gold > 0 ? `<div class="offline-gold">${Img(UiIconUrl('coin'))} +${FormatNumber(report.gold)}</div>
+      <p class="muted">이전 버전 스시 식당의 받지 않은 수익이에요</p>` : ''}
+      ${rows ? `<h3 class="bag-title">${Img(UiIconUrl('bag'))} 가방에 담을 수확 ${FormatNumber(item_total)}개</h3><ul class="item-list">${rows}</ul>` : '<p class="muted">이번에는 수확이 없었어요.</p>'}
+      ${overflow > 0 ? `<p class="bag-warn">가방 빈칸이 ${FormatNumber(bag_free)}칸이라 ${FormatNumber(overflow)}개는 평소 단가의 ${Math.round(BAG_BALANCE.overflow_sell_ratio * 100)}%로 바로 팔려요</p>` : ''}
+      <p class="offline-cap">${Img(UiIconUrl('bonus_offline'))} 오프라인 보상은 최대 <b>${now_cap}시간</b>까지 인정돼요
+        <br><small>「쉼터 정비」 업그레이드와 해먹 꾸미기로 늘릴 수 있어요</small></p>`;
+    this.ShowModal(UiIconUrl('moon'), '다녀오셨군요!', body, [{ label: '받기', action: 'claim', tone: 'primary' }], (action) => {
+      if (action === 'claim') {
+        this.cb.OnClaimOffline();
+      }
+    });
+  }
+
+  /** 받지 않은 오프라인 보상 모달이 열려 있는지 (보상이 합산되면 다시 그리기 위함) */
+  IsOfflineModalOpen(): boolean {
+    return !!this.el_modal.querySelector('[data-modal-action="claim"]');
   }
 
   ShowSettingsModal(): void {
     const save = this.game.save;
+    const auto = GetAutoBackupInfo();
+    const corrupt = ReadCorruptOriginal();
+    const reason_label: Record<string, string> = { reset: '초기화 직전', restore: '복원 직전', periodic: '자동 저장', recover: '복구 직전' };
     const body = `
       <dl class="stat-list">
         <dt>마지막 저장</dt><dd>${new Date(save.last_saved_at).toLocaleTimeString()}</dd>
         <dt>누적 획득 골드</dt><dd>${Img(UiIconUrl('coin'))} ${FormatNumber(save.total_earned)}</dd>
         <dt>플레이 시작</dt><dd>${new Date(save.created_at).toLocaleString()}</dd>
+        <dt>오프라인 상한</dt><dd>${GetOfflineCapHours(save)}시간</dd>
       </dl>
-      <p class="muted">게임은 5초마다, 그리고 창을 닫거나 전환할 때 자동 저장돼요.</p>`;
+      <p class="muted">게임은 5초마다, 그리고 창을 닫거나 전환할 때 자동 저장돼요.</p>
+      ${this.SoundSettingsHtml()}
+      <h3 class="settings-title">${Img(UiIconUrl('save'))} 데이터 백업</h3>
+      <div class="settings-grid">
+        <button class="btn btn-plain" data-modal-action="backup-copy">${Img(UiIconUrl('copy'))} 복사</button>
+        <button class="btn btn-plain" data-modal-action="backup-download">${Img(UiIconUrl('download'))} 파일로 저장</button>
+        <button class="btn btn-plain" data-modal-action="backup-restore">${Img(UiIconUrl('restore'))} 백업 불러오기</button>
+      </div>
+      ${auto ? `
+      <div class="auto-backup">
+        <span>자동 백업 · ${reason_label[auto.reason] ?? auto.reason} · ${new Date(auto.saved_at).toLocaleString()} · ${Img(UiIconUrl('coin'))} ${FormatNumber(auto.gold)}</span>
+        <button class="btn btn-plain" data-modal-action="backup-auto">이 시점으로 되돌리기</button>
+      </div>` : ''}
+      ${corrupt ? `<p class="muted">읽지 못한 이전 세이브 원본이 보관되어 있어요. <button class="link-btn" data-modal-action="backup-corrupt">원본 내려받기</button></p>` : ''}`;
     this.ShowModal(UiIconUrl('settings'), '설정', body, [
       { label: '지금 저장', action: 'save', tone: 'plain' },
       { label: '데이터 초기화', action: 'reset', tone: 'danger' },
       { label: '닫기', action: 'close', tone: 'primary' },
     ], (action) => {
-      if (action === 'save') {
-        const ok = this.cb.OnSaveNow();
-        this.ShowToast(ok ? '저장했어요' : '저장에 실패했어요', ok ? 'info' : 'warn', { icon: UiIconUrl(ok ? 'save' : 'warning') });
-      } else if (action === 'reset') {
-        window.setTimeout(() => this.ShowResetConfirm(), 0);
+      if (this.HandleSettingAction(action)) {
+        return false;
+      }
+      switch (action) {
+        case 'save': {
+          const ok = this.cb.OnSaveNow();
+          this.ShowToast(ok ? '저장했어요' : '저장에 실패했어요', ok ? 'info' : 'warn', { icon: UiIconUrl(ok ? 'save' : 'warning') });
+          break;
+        }
+        case 'reset':
+          window.setTimeout(() => this.ShowResetConfirm(), 0);
+          break;
+        case 'backup-copy':
+          this.CopyBackup();
+          return false;
+        case 'backup-download':
+          this.DownloadText(ExportBackupText(this.game.save, Date.now()), BackupFileName(Date.now()));
+          this.ShowToast('백업 파일을 저장했어요', 'good', { icon: UiIconUrl('download') });
+          return false;
+        case 'backup-restore':
+          window.setTimeout(() => this.ShowRestoreModal(), 0);
+          break;
+        case 'backup-auto':
+          window.setTimeout(() => this.ShowAutoBackupConfirm(), 0);
+          break;
+        case 'backup-corrupt':
+          if (corrupt) {
+            this.DownloadText(corrupt, `ripple_haven_corrupt_${Date.now()}.json`);
+          }
+          return false;
       }
     });
   }
 
   // ── 내부 ──
 
+  // ── 백업 / 복원 ──
+
+  private CopyBackup(): void {
+    const text = ExportBackupText(this.game.save, Date.now());
+    const Fallback = () => {
+      // 클립보드 API 를 쓸 수 없는 환경(비보안 컨텍스트 등): 임시 입력란을 선택해 복사
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.appendChild(area);
+      area.select();
+      let ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      }
+      area.remove();
+      this.ShowToast(ok ? '백업을 복사했어요. 메모장 등에 붙여넣어 보관하세요' : '복사하지 못했어요. 「파일로 저장」을 이용해 주세요', ok ? 'good' : 'warn', { icon: UiIconUrl(ok ? 'copy' : 'warning') });
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text)
+        .then(() => this.ShowToast('백업을 복사했어요. 메모장 등에 붙여넣어 보관하세요', 'good', { icon: UiIconUrl('copy') }))
+        .catch(Fallback);
+    } else {
+      Fallback();
+    }
+  }
+
+  private DownloadText(text: string, file_name: string): void {
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file_name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  private SetRestoreMessage(text: string, error: boolean): void {
+    const el = this.el_modal.querySelector<HTMLParagraphElement>('#restore-msg');
+    if (el) {
+      el.textContent = text;
+      el.classList.toggle('error', error);
+    }
+  }
+
+  private ShowRestoreModal(): void {
+    const body = `
+      <p>백업 파일을 고르거나, 복사해 둔 백업 내용을 붙여넣어 주세요.</p>
+      <input type="file" id="restore-file" accept=".json,application/json,text/plain">
+      <textarea id="restore-text" class="restore-text" placeholder='{"app":"ripple_haven", ...}' spellcheck="false"></textarea>
+      <p id="restore-msg" class="restore-msg"></p>`;
+    this.ShowModal(UiIconUrl('restore'), '백업 불러오기', body, [
+      { label: '취소', action: 'cancel', tone: 'plain' },
+      { label: '확인 후 복원', action: 'check', tone: 'primary' },
+    ], (action) => {
+      if (action !== 'check') {
+        return;
+      }
+      const text = this.el_modal.querySelector<HTMLTextAreaElement>('#restore-text')?.value ?? '';
+      const result = ParseBackupText(text, Date.now());
+      if (!result.ok) {
+        this.SetRestoreMessage(result.error, true);
+        return false;
+      }
+      window.setTimeout(() => this.ShowRestoreConfirm(result.save, result.preview), 0);
+    });
+  }
+
+  private ShowRestoreConfirm(save: SaveState, preview: BackupPreview): void {
+    const body = `
+      <dl class="stat-list">
+        <dt>골드</dt><dd>${Img(UiIconUrl('coin'))} ${FormatNumber(preview.gold)}</dd>
+        <dt>도감</dt><dd>${preview.found} / ${preview.total}</dd>
+        <dt>백업 속 마지막 저장</dt><dd>${preview.saved_at > 0 ? new Date(preview.saved_at).toLocaleString() : '-'}</dd>
+        ${preview.exported_at ? `<dt>백업 만든 시각</dt><dd>${new Date(preview.exported_at).toLocaleString()}</dd>` : ''}
+      </dl>
+      <p>지금 데이터는 <b>자동 백업</b>에 보관한 뒤 이 백업으로 바꿔요.<br>
+        <small>백업 이후 흐른 시간은 오프라인 보상으로 계산되지 않아요.</small></p>`;
+    this.ShowModal(UiIconUrl('warning'), '이 백업으로 복원할까요?', body, [
+      { label: '취소', action: 'cancel', tone: 'plain' },
+      { label: '복원', action: 'confirm', tone: 'danger' },
+    ], (action) => {
+      if (action === 'confirm') {
+        this.cb.OnRestoreSave(save);
+      }
+    });
+  }
+
+  private ShowAutoBackupConfirm(): void {
+    const info = GetAutoBackupInfo();
+    if (!info) {
+      this.ShowToast('자동 백업이 없어요', 'warn', { icon: UiIconUrl('warning') });
+      return;
+    }
+    this.ShowModal(UiIconUrl('restore'), '자동 백업으로 되돌리기', `<p>${new Date(info.saved_at).toLocaleString()} 시점(골드 ${FormatNumber(info.gold)})으로 되돌려요.<br>지금 데이터는 자동 백업과 자리를 바꿔 보관돼요.</p>`, [
+      { label: '취소', action: 'cancel', tone: 'plain' },
+      { label: '되돌리기', action: 'confirm', tone: 'danger' },
+    ], (action) => {
+      if (action === 'confirm') {
+        this.cb.OnRestoreAutoBackup();
+      }
+    });
+  }
+
   private ShowResetConfirm(): void {
-    this.ShowModal(UiIconUrl('warning'), '데이터 초기화', '<p>골드, 업그레이드, 도감 기록이 모두 사라져요.<br>정말 처음부터 시작할까요?</p>', [
+    this.ShowModal(UiIconUrl('warning'), '데이터 초기화', '<p>골드, 업그레이드, 도감 기록이 모두 사라져요.<br>정말 처음부터 시작할까요?<br><small>초기화 직전 데이터는 자동 백업에 보관되어, 설정에서 되돌릴 수 있어요.</small></p>', [
       { label: '취소', action: 'cancel', tone: 'plain' },
       { label: '초기화', action: 'confirm', tone: 'danger' },
     ], (action) => {
@@ -372,6 +1094,8 @@ export class Hud {
     cls: string = '',
   ): void {
     this.modal_handler = handler ?? null;
+    this.station_open = null;
+    this.event_notice_open = false;
     const btns = buttons
       .map((b) => `<button class="btn btn-${b.tone ?? 'plain'}" data-modal-action="${b.action}">${EscapeHtml(b.label)}</button>`)
       .join('');
@@ -396,6 +1120,8 @@ export class Hud {
   private CloseModal(): void {
     this.el_modal.innerHTML = '';
     this.modal_handler = null;
+    this.station_open = null;
+    this.event_notice_open = false;
   }
 
   // ── 도감 ──
@@ -405,91 +1131,184 @@ export class Hud {
     const total = GetAlmanacProgress(save);
     const fish = GetAlmanacProgress(save, 'fish');
     const gather = GetAlmanacProgress(save, 'gather');
-    const reached = ALMANAC_MILESTONES.filter((m) => IsMilestoneReached(save, m)).length;
+    const wood = GetAlmanacProgress(save, 'wood');
+    const reward_ids = [...ALMANAC_MILESTONES.map((m) => m.id), ...ALMANAC_SETS.map((x) => x.id)];
+    const claimed = reward_ids.filter((id) => GetRewardState(save, id) === 'claimed').length;
+    const claimable = CountClaimable(save);
     const tab_count: Record<AlmanacTab, string> = {
       all: `${total.found}/${total.total}`,
       fish: `${fish.found}/${fish.total}`,
       gather: `${gather.found}/${gather.total}`,
-      rewards: `${reached}/${ALMANAC_MILESTONES.length}`,
+      wood: `${wood.found}/${wood.total}`,
+      rewards: `${claimed}/${reward_ids.length}`,
     };
     const tabs = (Object.keys(ALMANAC_TAB_LABEL) as AlmanacTab[])
-      .map((tab) => `<button class="alm-tab ${tab === this.almanac_tab ? 'active' : ''}" data-modal-action="tab:${tab}">${ALMANAC_TAB_LABEL[tab]} <small>${tab_count[tab]}</small></button>`)
+      .map((tab) => {
+        const dot = tab === 'rewards' && claimable > 0 ? `<span class="tab-dot">${claimable}</span>` : '';
+        return `<button class="alm-tab ${tab === this.almanac_tab ? 'active' : ''}" data-modal-action="tab:${tab}">${ALMANAC_TAB_LABEL[tab]} <small>${tab_count[tab]}</small>${dot}</button>`;
+      })
       .join('');
+    const unseen = CountUnseen(save);
     const head = `
       <div class="alm-progress">
-        <div class="alm-progress-label">수집률 <b>${Math.round(total.ratio * 100)}%</b></div>
-        <div class="bar"><div class="bar-fill gathering" style="width:${Math.round(total.ratio * 100)}%"></div></div>
+        <div class="alm-progress-label">수집률 <b>${FormatProgress(total)}</b>
+          ${unseen > 0 ? `<span class="alm-new-info"><span class="alm-new">NEW</span> ${unseen}종 <button class="link-btn" data-modal-action="seen-all">모두 확인</button></span>` : ''}</div>
+        <div class="bar"><div class="bar-fill gathering" style="width:${(total.ratio * 100).toFixed(1)}%"></div></div>
       </div>
       <div class="alm-tabs">${tabs}</div>`;
 
     if (this.almanac_tab === 'rewards') {
       return head + this.RenderAlmanacRewards();
     }
-    const list = ITEM_DEFS.filter((i) => this.almanac_tab === 'all' || i.category === this.almanac_tab)
-      .slice()
-      .sort((a, b) => a.category.localeCompare(b.category) || RARITY_INFO[a.rarity].order - RARITY_INFO[b.rarity].order);
-    const sel = this.almanac_sel && list.some((i) => i.id === this.almanac_sel) ? ITEM_MAP[this.almanac_sel] : null;
+    // 등급 필터 (현재 탭 기준 수집 수)
+    const in_tab = ITEM_DEFS.filter((i) => this.almanac_tab === 'all' || i.category === this.almanac_tab);
+    const rarity_keys: (Rarity | 'all')[] = ['all', ...(Object.keys(RARITY_INFO) as Rarity[])];
+    const chips = rarity_keys
+      .map((r) => {
+        const pool = r === 'all' ? in_tab : in_tab.filter((i) => i.rarity === r);
+        if (pool.length === 0) {
+          return '';
+        }
+        const got = pool.filter((i) => IsDiscovered(save, i.id)).length;
+        const color = r === 'all' ? 'var(--ink-soft)' : RARITY_INFO[r].color;
+        return `<button class="alm-chip ${this.almanac_rarity === r ? 'active' : ''}" style="--cc:${color}" data-modal-action="rarity:${r}">${r === 'all' ? '모든 등급' : RARITY_INFO[r].label} <small>${got}/${pool.length}</small></button>`;
+      })
+      .join('');
+    const list = this.GetAlmanacList();
     const cells = list
       .map((item) => {
         const found = IsDiscovered(save, item.id);
         const rarity = RARITY_INFO[item.rarity];
         const entry = GetAlmanacEntry(save, item.id);
         return `
-          <button class="alm-cell ${found ? '' : 'locked'} ${sel?.id === item.id ? 'selected' : ''}"
+          <button class="alm-cell ${found ? '' : 'locked'}"
             style="--rc:${rarity.color};--ic:${found ? item.color : '#e8dfd0'}" data-modal-action="item:${item.id}">
+            ${IsUnseen(save, item.id) ? '<span class="alm-new alm-new-corner">NEW</span>' : ''}
             <span class="alm-icon">${Img(ItemIconUrl(item.id))}</span>
             <span class="alm-name">${found ? EscapeHtml(item.name) : '???'}</span>
             <span class="alm-count">${found ? '×' + FormatNumber(entry.count) : rarity.label}</span>
           </button>`;
       })
       .join('');
-    return `${head}${sel ? this.RenderAlmanacDetail(sel) : '<p class="muted">칸을 누르면 자세한 정보를 볼 수 있어요.</p>'}<div class="alm-grid">${cells}</div>`;
+    const grid = list.length > 0
+      ? `<div class="alm-grid">${cells}</div>`
+      : '<p class="muted alm-empty">이 조건에 맞는 아이템이 없어요.</p>';
+    return `${head}<div class="alm-chips">${chips}</div>${grid}`;
   }
 
-  private RenderAlmanacDetail(item: ItemDef): string {
+  /** 상세 본문: 미발견이면 실루엣 + 출현 장소·확률 힌트만 */
+  private RenderAlmanacDetail(item: ItemDef, was_new: boolean): string {
     const save = this.game.save;
     const found = IsDiscovered(save, item.id);
     const entry = GetAlmanacEntry(save, item.id);
     const rarity = RARITY_INFO[item.rarity];
-    const spots = SPOT_DEFS.filter((d) => d.loot_table.some((l) => l.item_id === item.id)).map((d) => EscapeHtml(d.name)).join(', ');
-    const price = Math.max(1, Math.round(item.base_value * GetSpotValueMul(save, CATEGORY_KIND[item.category])));
+    const price = Math.max(1, Math.round(item.base_value * GetSpotValueMul(save, item.spot_type)));
+    const Pct = (p: number) => (p <= 0 ? '-' : p < 0.001 ? '0.1% 미만' : `${(p * 100).toFixed(p < 0.1 ? 1 : 0)}%`);
+    const spots = SPOT_DEFS.filter((d) => d.loot_table.some((l) => l.item_id === item.id))
+      .map((d) => {
+        const chance = GetDropChances(d.loot_table, GetSpotLuck(save, d.kind))[item.id] ?? 0;
+        const locked = !this.game.GetSpot(d.id)?.unlocked;
+        return `<li><span>${Img(UiIconUrl(SPOT_KIND_INFO[d.kind].icon))} ${EscapeHtml(d.name)}${locked ? ' <small>(잠김)</small>' : ''}</span><b>${Pct(chance)}</b></li>`;
+      })
+      .join('');
+    const Time = (ts: number) => (ts > 0 ? new Date(ts).toLocaleString() : '-');
     return `
       <div class="alm-detail ${found ? '' : 'locked'}" style="--ic:${found ? item.color : '#e8dfd0'}">
         <div class="alm-detail-icon">${Img(ItemIconUrl(item.id))}</div>
         <div class="alm-detail-info">
           <div class="alm-detail-name">${found ? EscapeHtml(item.name) : '???'}
-            <span class="rarity" style="background:${rarity.color}">${rarity.label}</span></div>
+            <span class="rarity" style="background:${rarity.color}">${rarity.label}</span>
+            ${was_new ? '<span class="alm-new">NEW</span>' : ''}</div>
+          <div class="alm-detail-kind">${ITEM_CATEGORY_LABEL[item.category]} · ${SPOT_KIND_INFO[item.spot_type].label}에서 얻어요</div>
           <div class="alm-detail-desc">${found ? EscapeHtml(item.description) : '아직 만나지 못했어요. 아래 장소에서 찾아보세요!'}</div>
-          <dl class="alm-detail-stats">
-            <dt>출현 장소</dt><dd>${spots || '-'}</dd>
-            ${found ? `
-            <dt>보유 수량</dt><dd>×${FormatNumber(entry.count)}</dd>
-            <dt>현재 판매가</dt><dd>${Img(UiIconUrl('coin'))} ${FormatNumber(price)} <small>(기본 ${item.base_value})</small></dd>
-            <dt>최초 획득</dt><dd>${entry.first_acquired_at > 0 ? new Date(entry.first_acquired_at).toLocaleString() : '-'}</dd>` : ''}
-          </dl>
         </div>
-      </div>`;
+      </div>
+      ${found ? `
+      <dl class="alm-detail-stats">
+        <dt>획득 횟수</dt><dd>×${FormatNumber(entry.count)}</dd>
+        <dt>현재 판매가</dt><dd>${Img(UiIconUrl('coin'))} ${FormatNumber(price)} <small>(기본 ${item.base_value})</small></dd>
+        <dt>최초 획득</dt><dd>${Time(entry.first_acquired_at)}</dd>
+        <dt>최근 획득</dt><dd>${Time(entry.last_acquired_at)}</dd>
+      </dl>` : ''}
+      <h3 class="alm-sub">출현 장소 · 현재 확률 <small>(도구·꾸미기·도감 보너스 반영)</small></h3>
+      <ul class="alm-spots">${spots || '<li>-</li>'}</ul>`;
   }
 
+  /** 수집 보상 탭: 받기 버튼 + 총 보너스 표 + 마일스톤 + 테마 세트 (미달성 → 받기 → 적용 중) */
   private RenderAlmanacRewards(): string {
     const save = this.game.save;
-    const rows = ALMANAC_MILESTONES.map((m) => {
-      const p = GetAlmanacProgress(save, m.category);
-      const need = Math.ceil(p.total * m.ratio - 1e-9);
-      const done = IsMilestoneReached(save, m);
-      const scope = m.category === 'all' ? '전체' : m.category === 'fish' ? '어종' : '채집물';
+    const scope_label: Record<ItemCategory | 'all', string> = { all: '전체', ...ITEM_CATEGORY_LABEL };
+    const Row = (id: string, name: string, cond: string, bonus: { type: BonusType; value: number; target: BonusTarget }, extra: string = '') => {
+      const state = GetRewardState(save, id);
+      const p = GetRewardProgress(save, id);
+      const right = state === 'claimable'
+        ? `<button class="btn btn-claim" data-modal-action="claim:${id}">받기</button>`
+        : `<span class="alm-reward-state">${state === 'claimed' ? '적용 중' : `${Math.min(p.found, p.need)}/${p.need}`}</span>`;
       return `
-        <div class="alm-reward ${done ? 'done' : ''}">
-          <span class="alm-reward-icon">${Img(UiIconUrl(done ? 'trophy' : `bonus_${m.bonus_type}`))}</span>
+        <div class="alm-reward ${state === 'claimed' ? 'done' : state}">
+          <span class="alm-reward-icon">${Img(UiIconUrl(state === 'locked' ? `bonus_${bonus.type}` : 'trophy'))}</span>
           <div class="alm-reward-info">
-            <div class="alm-reward-name">${EscapeHtml(m.name)}</div>
-            <div class="alm-reward-cond">${scope} ${need}종 수집 · <b style="color:${BONUS_INFO[m.bonus_type].color}">${DescribeBonus(m.bonus_type, m.bonus_value, m.bonus_target)}</b></div>
-            <div class="bar"><div class="bar-fill gathering" style="width:${Math.min(100, Math.round((p.found / Math.max(1, need)) * 100))}%"></div></div>
+            <div class="alm-reward-name">${EscapeHtml(name)}</div>
+            <div class="alm-reward-cond">${cond} · <b style="color:${BONUS_INFO[bonus.type].color}">${DescribeBonus(bonus.type, bonus.value, bonus.target)}</b></div>
+            ${extra}
+            <div class="bar"><div class="bar-fill gathering" style="width:${Math.min(100, Math.round((p.found / Math.max(1, p.need)) * 100))}%"></div></div>
           </div>
-          <span class="alm-reward-state">${done ? '적용 중' : `${Math.min(p.found, need)}/${need}`}</span>
+          ${right}
         </div>`;
+    };
+    const milestones = ALMANAC_MILESTONES.map((m) => {
+      const need = GetRewardProgress(save, m.id).need;
+      return Row(m.id, m.name, `${scope_label[m.category]} ${need}종 수집`, { type: m.bonus_type, value: m.bonus_value, target: m.bonus_target });
     }).join('');
-    return `<p class="muted">달성한 보상은 자동으로 영구 적용돼요.</p>${rows}`;
+    const sets = ALMANAC_SETS.map((set) => {
+      const icons = set.items.filter((id) => ITEM_MAP[id]).map((id) => {
+        const found = IsDiscovered(save, id);
+        return `<span class="alm-set-item ${found ? '' : 'locked'}" title="${found ? EscapeHtml(ITEM_MAP[id].name) : '???'}">${Img(ItemIconUrl(id))}</span>`;
+      }).join('');
+      return Row(set.id, set.name, `${EscapeHtml(set.theme)} 세트`, { type: set.bonus_type, value: set.bonus_value, target: set.bonus_target }, `<div class="alm-set-items">${icons}</div>`);
+    }).join('');
+    const claimable = CountClaimable(save);
+    const claim_all = claimable > 0
+      ? `<button class="btn btn-claim wide" data-modal-action="claim-all">${Img(UiIconUrl('trophy'))} 받을 수 있는 보상 ${claimable}개 모두 받기</button>`
+      : '';
+    return `
+      ${claim_all}
+      <h3 class="alm-sub">현재 적용 중인 총 보너스 <small>(업그레이드 + 꾸미기 + 도감)</small></h3>
+      ${this.TotalStatsHtml()}
+      <h3 class="alm-sub">수집률 마일스톤 <small>달성 후 「받기」를 누르면 영구 적용돼요</small></h3>
+      ${milestones}
+      <h3 class="alm-sub">테마 세트 <small>세트 아이템을 모두 발견하면 받을 수 있어요</small></h3>
+      ${sets}`;
+  }
+
+  /** 낚시·채집별 최종 수치와 출처(업그레이드·꾸미기·도감) 표 — 게임 로직과 같은 GetFinalStats 값 */
+  private TotalStatsHtml(): string {
+    const save = this.game.save;
+    const Pct = (v: number) => `${Math.round(v * 100)}%`;
+    const Cell = (v: string) => `<td>${v}</td>`;
+    const SrcRow = (name: string, b: { speed: number; value: number; luck: number }) =>
+      `<tr><th>${name}</th>${Cell(b.speed > 0 ? `-${Pct(b.speed)}` : '-')}${Cell(b.value > 0 ? `+${Pct(b.value)}` : '-')}${Cell(b.luck > 0 ? `+${Pct(b.luck)}` : '-')}</tr>`;
+    const Card = (kind: SpotKind, label: string) => {
+      const fs = GetFinalStats(save, kind);
+      const src = GetBonusBreakdown(save, kind);
+      const Max = (type: 'speed' | 'value' | 'luck') => (fs.raw[type] > fs.bonus[type] + 1e-9 ? ' <em>최대</em>' : '');
+      return `
+        <table class="stat-card">
+          <thead><tr><th>${Img(UiIconUrl(SPOT_KIND_INFO[kind].icon))} ${label}</th>
+            <th style="color:${BONUS_INFO.speed.color}">시간</th><th style="color:${BONUS_INFO.value.color}">판매가</th><th style="color:${BONUS_INFO.luck.color}">희귀</th></tr></thead>
+          <tbody>
+            <tr><th>업그레이드</th>${Cell(`×${fs.upgrade.duration_mul.toFixed(2)}`)}${Cell(`×${fs.upgrade.value_mul.toFixed(2)}`)}${Cell(fs.upgrade.luck > 0 ? `+${Pct(fs.upgrade.luck)}` : '-')}</tr>
+            ${SrcRow('꾸미기', src.decor)}
+            ${SrcRow('도감', src.almanac)}
+            <tr class="total"><th>합계</th>${Cell(`×${fs.duration_mul.toFixed(2)}${Max('speed')}`)}${Cell(`×${fs.value_mul.toFixed(2)}${Max('value')}`)}${Cell(`+${Pct(fs.luck)}${Max('luck')}`)}</tr>
+          </tbody>
+        </table>`;
+    };
+    const fs = GetFinalStats(save, 'fishing');
+    const extra = fs.offline_hours - GAME_CONFIG.offline.max_hours;
+    return `
+      <div class="stat-cards">${Card('fishing', '낚시')}${Card('gathering', '채집')}${Card('chopping', '벌목')}</div>
+      <div class="stat-offline">오프라인 보상 최대 <b>${fs.offline_hours}시간</b>${extra > 0 ? ` <small>(기본 ${GAME_CONFIG.offline.max_hours} + 쉼터 정비·꾸미기 ${extra})</small>` : ''}</div>`;
   }
 
   // ── 꾸미기 바 ──
@@ -499,13 +1318,15 @@ export class Hud {
     const Line = (kind: SpotKind, label: string) => {
       const b = GetBonuses(save, kind);
       const raw = SumBonuses(save, kind);
-      const parts = (Object.keys(BONUS_INFO) as (keyof typeof BONUS_INFO)[]).map((type) => {
+      // 오프라인 보너스는 스팟 종류와 무관하므로 아래에서 한 번만 표시
+      const parts = (['speed', 'value', 'luck'] as const).map((type) => {
         const capped = raw[type] > b[type] + 1e-9;
         return `<span style="color:${BONUS_INFO[type].color}">${BONUS_INFO[type].label} +${Math.round(b[type] * 100)}%${capped ? '(최대)' : ''}</span>`;
       });
       return `<span class="bonus-line"><b>${label}</b> ${parts.join(' ')}</span>`;
     };
-    return `${Line('fishing', '낚시')}${Line('gathering', '채집')}`;
+    const offline = `<span class="bonus-line"><b>오프라인</b> <span style="color:${BONUS_INFO.offline.color}">최대 ${GetOfflineCapHours(save)}시간</span></span>`;
+    return `${Line('fishing', '낚시')}${Line('gathering', '채집')}${Line('chopping', '벌목')}${offline}`;
   }
 
   private UpdateDecorBar(): void {
@@ -559,7 +1380,7 @@ export class Hud {
     } else {
       head = `
         <div class="decor-ctx">
-          <div class="decor-ctx-text"><b>꾸미기 모드</b><br><small>아래에서 꾸미기를 고르거나, 배치된 꾸미기를 탭해 이동·회전·회수하세요</small></div>
+          <div class="decor-ctx-text"><b>꾸미기 모드</b><br><small>아래에서 꾸미기를 고르거나, 배치된 꾸미기를 탭해 이동·회전·회수하거나, 끌어서 바로 옮기세요</small></div>
         </div>
         <div class="decor-btns"><button class="btn btn-primary" data-decor-action="done">완료</button></div>`;
     }
@@ -619,7 +1440,7 @@ export class Hud {
     if (key !== this.card_key) {
       this.card_key = key;
       const helper = HELPER_NAME[def.helper];
-      const kind_label = def.kind === 'fishing' ? '낚시 스팟' : '채집 스팟';
+      const kind_label = SPOT_KIND_INFO[def.kind].spot_label;
       const loot = def.loot_table
         .map((entry) => {
           const item = ITEM_MAP[entry.item_id];
@@ -645,14 +1466,14 @@ export class Hud {
       const status_text = !st.unlocked
         ? '잠겨 있어요'
         : st.phase === 'COLLECTED' && pending
-          ? `${Img(ItemIconUrl(pending.id))} ${EscapeHtml(pending.name)} — 탭해서 수령!`
+          ? `${Img(ItemIconUrl(pending.id))} ${EscapeHtml(pending.name)} — ${st.auto ? '도우미가 곧 수령 (탭: 즉시 수령)' : '탭해서 즉시 수령!'}`
           : st.phase === 'IDLE'
-            ? '스팟을 탭하면 시작해요'
-            : '탭하면 조금 더 빨라져요';
+            ? `탭하면 바로 ${SPOT_KIND_INFO[def.kind].action}해요`
+            : `탭: ${Math.round(GAME_CONFIG.spot.tap_boost_ratio * 100)}% 단축 · 막바지엔 즉시 완료`;
 
       this.el_card.innerHTML = `
         <div class="card-head">
-          <span class="card-icon">${Img(UiIconUrl(def.kind === 'fishing' ? 'spot_fishing' : 'spot_gathering'))}</span>
+          <span class="card-icon">${Img(UiIconUrl(SPOT_KIND_INFO[def.kind].icon))}</span>
           <div class="card-titles">
             <div class="card-title">${EscapeHtml(def.name)}</div>
             <div class="card-sub">${kind_label} · 1회 ${GetSpotDuration(def, save).toFixed(1)}초</div>
@@ -661,6 +1482,7 @@ export class Hud {
         </div>
         <div class="card-status">
           <span class="phase phase-${st.unlocked ? st.phase.toLowerCase() : 'locked'}">${st.unlocked ? PHASE_LABEL[st.phase] : '잠김'}</span>
+          ${st.auto && st.unlocked ? `<span class="phase phase-auto">${Img(HelperIconUrl(def.helper))} 자동</span>` : ''}
           <span class="status-text">${status_text}</span>
           <span class="remain" data-role="remain"></span>
         </div>
@@ -673,10 +1495,10 @@ export class Hud {
     const bar = this.el_card.querySelector<HTMLDivElement>('[data-role="bar"]');
     const remain = this.el_card.querySelector<HTMLSpanElement>('[data-role="remain"]');
     if (bar) {
-      bar.style.width = `${Math.round(GetSpotProgress(st, now) * 100)}%`;
+      bar.style.width = `${Math.round(GetSpotProgress(st) * 100)}%`;
     }
     if (remain) {
-      remain.textContent = st.phase === 'WORKING' ? `${GetSpotRemainingSec(st, now).toFixed(1)}s` : '';
+      remain.textContent = st.phase === 'WORKING' ? `${GetSpotRemainingSec(st).toFixed(1)}s / ${st.duration.toFixed(1)}s` : '';
     }
   }
 
@@ -689,7 +1511,7 @@ export class Hud {
       const key = 'up|' + UPGRADE_DEFS.map((d) => {
         const lv = save.upgrades[d.id] ?? 0;
         return `${lv}:${save.gold >= GetUpgradeCost(d, lv) ? 1 : 0}`;
-      }).join(',') + `|${save.placed_decorations.length}|${this.game.GetCollection().found}`;
+      }).join(',') + `|${save.placed_decorations.length}|${this.game.GetCollection().found}|${Object.keys(save.claimed_rewards).length}|${SPOT_DEFS.filter((s) => save.spots[s.id]?.unlocked).length}`;
       if (key === this.drawer_key) {
         return;
       }
@@ -699,9 +1521,11 @@ export class Hud {
         const lv = save.upgrades[d.id] ?? 0;
         const maxed = lv >= d.max_level;
         const cost = GetUpgradeCost(d, lv);
-        const effect = maxed
-          ? `${DescribeUpgradeEffect(d.id, lv)} (최대)`
-          : `${DescribeUpgradeEffect(d.id, lv)} → <b>${DescribeUpgradeEffect(d.id, lv + 1)}</b>`;
+        // 다음 레벨에서 실제로 바뀌는 숫자 (예: 연못 6.2초 → 5.9초) + 요약 배지
+        const preview = maxed ? null : PreviewUpgrade(save, d.id, lv);
+        const effect = preview
+          ? `<span class="up-gain">${EscapeHtml(preview.gain)}</span> ${EscapeHtml(preview.change)}`
+          : `${DescribeUpgradeEffect(d.id, lv)} (최대)`;
         return `
           <div class="up-row">
             <div class="up-icon">${Img(UpgradeIconUrl(d.id))}</div>
@@ -724,35 +1548,49 @@ export class Hud {
           자동 슬롯 ${usage.used}/${usage.total} ·
           자동 수령 ${Number.isFinite(delay) ? delay.toFixed(1) + '초' : '없음'}
         </div>
-        <div class="up-summary">${Img(UiIconUrl('trophy'))} 꾸미기·도감 보너스<br>${this.BonusSummaryHtml()}</div>`;
+        <div class="up-summary">${Img(UiIconUrl('trophy'))} 현재 적용 중인 총 보너스</div>
+        ${this.TotalStatsHtml()}`;
     } else {
-      const key = 'bag|' + ITEM_DEFS.map((i) => GetAlmanacEntry(save, i.id).count).join(',');
+      // 12차: 가방 재고를 상점별로 (수량 · 지금 단가 · 예상 총액) + 상점 바로가기. 이벤트 중이면 단가에 배율 반영
+      const status = { fish: this.cb.GetShopStatus('fish'), general: this.cb.GetShopStatus('general') };
+      const key = 'bag|' + Object.entries(save.inventory).map(([k, v]) => `${k}:${v}`).join(',') + `|${save.bagCapacity}|${save.upgrades.value}|${status.fish.multiplier}|${status.general.multiplier}`;
       if (key === this.drawer_key) {
         return;
       }
       this.drawer_key = key;
-      const col = this.game.GetCollection();
-      this.el_drawer_title.innerHTML = `${Img(UiIconUrl('bag'))} 가방 (${col.found}/${col.total})`;
-      const Section = (category: 'fish' | 'gather', title: string, icon_name: string) => {
-        const cells = ITEM_DEFS.filter((i) => i.category === category)
+      const count = GetBagCount(save);
+      this.el_drawer_title.innerHTML = `${Img(UiIconUrl('bag'))} 가방 (${FormatNumber(count)}/${FormatNumber(save.bagCapacity)})`;
+      const sections = STATION_DEFS.map((def) => {
+        const st = status[def.id];
+        const items = GetShopItems(save, def.id);
+        const cells = ITEM_DEFS.filter((i) => (items[i.id] ?? 0) > 0)
+          .sort((a, b) => RARITY_INFO[b.rarity].order - RARITY_INFO[a.rarity].order)
           .map((item) => {
-            const count = GetAlmanacEntry(save, item.id).count;
-            const found = IsDiscovered(save, item.id);
+            const n = items[item.id];
             const rarity = RARITY_INFO[item.rarity];
+            const price = GetSellPrice(save, item.id, st.multiplier);
             return `
-              <div class="bag-cell ${found ? '' : 'unknown'}" style="border-color:${rarity.color}" title="${found ? EscapeHtml(item.description) : '아직 만나지 못했어요'}">
-                <div class="bag-icon">${Img(found ? ItemIconUrl(item.id) : UiIconUrl('unknown'))}</div>
-                <div class="bag-name">${found ? EscapeHtml(item.name) : '???'}</div>
-                <div class="bag-count">${found ? '×' + FormatNumber(count) : rarity.label}</div>
+              <div class="bag-cell" style="border-color:${rarity.color}" title="${EscapeHtml(item.description)}">
+                <div class="bag-icon">${Img(ItemIconUrl(item.id))}</div>
+                <div class="bag-name">${EscapeHtml(item.name)}</div>
+                <div class="bag-count">×${FormatNumber(n)}</div>
+                <div class="bag-price ${st.multiplier > 1 ? 'event' : ''}">${Img(UiIconUrl('coin'))}${FormatNumber(price)}</div>
               </div>`;
           })
           .join('');
-        return `<h3 class="bag-title">${Img(UiIconUrl(icon_name))} ${title}</h3><div class="bag-grid">${cells}</div>`;
-      };
+        const value = GetShopValue(save, def.id, st.multiplier);
+        const tag = st.multiplier > 1 ? `<span class="event-tag">${Img(UiIconUrl('event_on'))}×${st.multiplier}</span>` : '';
+        return `
+          <div class="bag-shop">
+            <h3 class="bag-title">${Img(UiIconUrl(def.icon))} ${def.name} · ${def.category_label} ${tag}</h3>
+            <button class="btn btn-primary mini" data-station="${def.id}" style="background:${def.accent}">팔러 가기 · ${FormatNumber(value)}</button>
+          </div>
+          ${cells ? `<div class="bag-grid">${cells}</div>` : `<p class="muted small">팔 물건이 없어요.</p>`}`;
+      }).join('');
       this.el_drawer_body.innerHTML = `
-        ${Section('fish', '어종', 'fish')}
-        ${Section('gather', '채집물', 'leaf')}
-        <p class="muted">획득물은 즉시 골드로 환산돼요. 자세한 정보와 수집 보상은 「도감」에서 볼 수 있어요.</p>`;
+        ${this.BagMeter()}
+        ${count > 0 ? sections : '<p class="muted">가방이 비어 있어요. 스팟에서 수령하면 여기에 담겨요.</p>'}
+        <p class="muted small">어종은 생선가게, 채집물은 잡화점에서 팔아요. 가방이 가득 찬 채로 수령하면 넘친 아이템은 평소 단가의 ${Math.round(BAG_BALANCE.overflow_sell_ratio * 100)}%로 바로 팔려요. 「큰 가방」 업그레이드로 늘릴 수 있어요.</p>`;
     }
   }
 }

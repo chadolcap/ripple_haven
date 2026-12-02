@@ -1,3 +1,4 @@
+import { BAG_BALANCE } from '../config/balance';
 import type { SaveState, UpgradeDef, UpgradeId } from '../core/types';
 import { UPGRADE_DEFS, UPGRADE_EFFECTS } from '../data/upgrades';
 
@@ -38,6 +39,25 @@ export function CalcAutoDelaySec(level: number): number {
   return Math.max(fx.min_delay_sec, fx.base_delay_sec * Math.pow(fx.delay_mul_per_level, level - 1));
 }
 
+/** 도구 레벨에 따른 희귀 확률 보정 */
+export function CalcToolLuck(level: number): number {
+  return Math.max(0, level) * UPGRADE_EFFECTS.tool.luck_per_level;
+}
+
+export function GetToolLuck(save: SaveState): number {
+  return CalcToolLuck(GetUpgradeLevel(save, 'tool'));
+}
+
+/** 오프라인 상한 추가 시간(업그레이드분) */
+export function CalcRestHours(level: number): number {
+  return Math.max(0, level) * UPGRADE_EFFECTS.rest.offline_hours_per_level;
+}
+
+/** 가방 용량 = 기본 + 「큰 가방」 레벨 × 칸 수 */
+export function CalcBagCapacity(level: number): number {
+  return BAG_BALANCE.base_capacity + Math.max(0, level) * UPGRADE_EFFECTS.bag.capacity_per_level;
+}
+
 export function GetDurationMul(save: SaveState): number {
   return CalcDurationMul(GetUpgradeLevel(save, 'tool'));
 }
@@ -58,7 +78,7 @@ export function GetAutoDelaySec(save: SaveState): number {
 export function DescribeUpgradeEffect(id: UpgradeId, level: number): string {
   switch (id) {
     case 'tool':
-      return `소요 시간 ×${CalcDurationMul(level).toFixed(2)}`;
+      return `시간 ×${CalcDurationMul(level).toFixed(2)} · 희귀 +${Math.round(CalcToolLuck(level) * 100)}%`;
     case 'value':
       return `가치 ×${CalcValueMul(level).toFixed(2)}`;
     case 'auto': {
@@ -67,5 +87,9 @@ export function DescribeUpgradeEffect(id: UpgradeId, level: number): string {
       }
       return `슬롯 ${CalcAutoSlots(level)}개 · 수령 ${CalcAutoDelaySec(level).toFixed(1)}초`;
     }
+    case 'rest':
+      return `오프라인 상한 +${CalcRestHours(level)}시간`;
+    case 'bag':
+      return `가방 ${CalcBagCapacity(level)}칸`;
   }
 }

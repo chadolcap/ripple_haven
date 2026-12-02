@@ -4,6 +4,8 @@ import { GAME_CONFIG } from '../config/gameConfig';
  * 마우스 / 터치 / 펜 통합 입력 (Pointer Events)
  * - 짧게 누르고 떼면 탭, 임계값 이상 움직이면 드래그(팬)
  * - 두 손가락은 핀치 줌 + 팬, 마우스 휠은 줌
+ * - 오브젝트 끌기: 누르는 순간 OnDragStart 가 true 를 돌려주면, 그 제스처의 이동은 팬 대신
+ *   OnDragMove / OnDragEnd 로 전달된다 (움직이지 않고 떼면 평소처럼 탭)
  */
 export interface PointerHandlers {
   OnTap(vx: number, vy: number): void;
@@ -11,6 +13,11 @@ export interface PointerHandlers {
   OnHoverEnd(): void;
   OnPan(dx: number, dy: number): void;
   OnZoom(factor: number, vx: number, vy: number): void;
+  /** 한 손가락(또는 마우스) 누름 시작 — true 면 이번 제스처는 카메라 팬 대신 오브젝트 끌기 */
+  OnDragStart?(vx: number, vy: number): boolean;
+  OnDragMove?(vx: number, vy: number): void;
+  /** 끌기 종료. cancelled = 두 번째 손가락·포인터 취소로 중단됨 */
+  OnDragEnd?(vx: number, vy: number, cancelled: boolean): void;
 }
 
 interface TrackedPointer {
@@ -24,6 +31,7 @@ export class PointerInput {
   private pointers = new Map<number, TrackedPointer>();
   private gesture_moved = false; // 이번 제스처가 드래그/핀치였는지 (탭 무효화)
   private pinch_dist = 0;
+  private object_drag = false; // 이번 제스처를 오브젝트 끌기로 처리하는지
 
   constructor(private el: HTMLElement, private handlers: PointerHandlers) {
     el.addEventListener('pointerdown', (e) => this.HandleDown(e));
@@ -72,8 +80,13 @@ export class PointerInput {
     this.pointers.set(e.pointerId, { x: p.x, y: p.y, start_x: p.x, start_y: p.y });
     if (this.pointers.size === 1) {
       this.gesture_moved = false;
+      this.object_drag = this.handlers.OnDragStart?.(p.x, p.y) ?? false;
     } else if (this.pointers.size === 2) {
-      // 두 번째 손가락이 닿으면 핀치 제스처로 전환
+      // 두 번째 손가락이 닿으면 핀치 제스처로 전환 (오브젝트 끌기는 그 자리에서 중단)
+      if (this.object_drag) {
+        this.object_drag = false;
+        this.handlers.OnDragEnd?.(p.x, p.y, true);
+      }
       this.gesture_moved = true;
       this.pinch_dist = this.PinchDistance();
     }
@@ -97,7 +110,11 @@ export class PointerInput {
         }
       }
       if (this.gesture_moved) {
-        this.handlers.OnPan(p.x - tracked.x, p.y - tracked.y);
+        if (this.object_drag) {
+          this.handlers.OnDragMove?.(p.x, p.y);
+        } else {
+          this.handlers.OnPan(p.x - tracked.x, p.y - tracked.y);
+        }
       }
       tracked.x = p.x;
       tracked.y = p.y;
@@ -129,10 +146,13 @@ export class PointerInput {
       this.el.releasePointerCapture(e.pointerId);
     }
     if (this.pointers.size === 0) {
-      if (!cancelled && !this.gesture_moved) {
-        const p = this.LocalPos(e);
+      const p = this.LocalPos(e);
+      if (this.object_drag && this.gesture_moved) {
+        this.handlers.OnDragEnd?.(p.x, p.y, cancelled);
+      } else if (!cancelled && !this.gesture_moved) {
         this.handlers.OnTap(p.x, p.y);
       }
+      this.object_drag = false;
       this.pinch_dist = 0;
     } else if (this.pointers.size === 1) {
       this.pinch_dist = 0;

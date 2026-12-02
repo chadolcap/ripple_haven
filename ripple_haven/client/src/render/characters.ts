@@ -126,7 +126,7 @@ const SPECIES_STYLE: Record<HelperSpecies, SpeciesStyle> = {
   rabbit: { body: '#f2dccb', belly: '#fff4ec', muzzle: '#fff4ec' },
   squirrel: { body: '#a8683e', belly: '#ecc8a0', muzzle: '#ecc8a0' },
   fox: { body: '#f0883a', belly: '#fff1e2', muzzle: '#fff1e2' },
-  deer: { body: '#c98a55', belly: '#f1d8b8', muzzle: '#f1d8b8' },
+  dog: { body: '#e2b47e', belly: '#f6e2c6', muzzle: '#f6e2c6' },
 };
 
 export type AnimalAction = 'fish' | 'inspect' | 'cheer' | 'idle';
@@ -190,20 +190,10 @@ export function DrawAnimal(ctx: CanvasRenderingContext2D, x: number, y: number, 
       ctx.fillStyle = ear;
       ctx.fill();
     }
-  } else if (species === 'deer') {
-    FillClayEllipse(ctx, -8, hy - 5, 4, 2.2, st.body);
-    FillClayEllipse(ctx, 8, hy - 5, 4, 2.2, st.body);
-    ctx.strokeStyle = '#8a5a36';
-    ctx.lineWidth = 1.8;
-    ctx.lineCap = 'round';
-    for (const ax of [-3, 3]) {
-      ctx.beginPath();
-      ctx.moveTo(ax, hy - 8);
-      ctx.lineTo(ax * 1.6, hy - 17);
-      ctx.moveTo(ax * 1.3, hy - 12);
-      ctx.lineTo(ax * 2.6, hy - 14);
-      ctx.stroke();
-    }
+  } else if (species === 'dog') {
+    // 머리 양옆으로 축 늘어진 귀
+    FillClayEllipse(ctx, -9, hy + 2, 3.2, 6.5, '#9a6a44');
+    FillClayEllipse(ctx, 10, hy + 2, 3.2, 6.5, '#9a6a44');
   }
 
   // 머리

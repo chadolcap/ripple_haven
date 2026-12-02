@@ -1,27 +1,33 @@
 import { GAME_CONFIG } from '../config/gameConfig';
-import type { SaveState, SpotDef, SpotState, UpgradeId } from '../core/types';
+import { SPOT_RULES } from '../config/spotConfig';
+import type { SaveState, ShopType, SpotDef, SpotState, UpgradeId } from '../core/types';
 import { DECOR_MAP, DECOR_SELL_REFUND } from '../data/decor';
 import { SPOT_DEFS, SPOT_MAP } from '../data/spots';
-import { GetAlmanacProgress } from './almanacSystem';
-import { GetSpotLuck, GetSpotValueMul } from './bonusSystem';
+import { ClaimAllRewards, ClaimReward, GetAlmanacProgress, type AlmanacReward } from './almanacSystem';
+import { GetSpotLuck } from './bonusSystem';
 import { CheckPlacement, CreateDecorUid, PLACE_FAIL_TEXT, type Rotation } from './decorSystem';
+import { GetBagFree, SellAllAtShop, SellItems, SyncBagCapacity, type SellResult } from './inventorySystem';
 import { GrantItem, RollLoot } from './lootSystem';
 import { CreateDefaultSave } from './save';
-import { ApplyTapBoost, IsSpotFinished, StartSpot } from './spotSystem';
+import { ApplyTapBoost, GetSpotDuration, IsSpotFinished, StartSpot } from './spotSystem';
 import { GetAutoDelaySec, GetAutoSlots, GetUpgradeCost, UPGRADE_MAP } from './upgradeSystem';
 
 /** 게임 → 연출/UI 로 전달되는 이벤트 (매 프레임 DrainEvents 로 소비) */
 export type GameEvent =
-  | { type: 'start'; spot_id: string }
-  | { type: 'boost'; spot_id: string; seconds: number }
+  | { type: 'start'; spot_id: string; auto: boolean }
+  | { type: 'boost'; spot_id: string; seconds: number; instant: boolean }
   | { type: 'ready'; spot_id: string }
-  | { type: 'loot'; spot_id: string; item_id: string; gold: number; auto: boolean; is_new: boolean }
+  | { type: 'loot'; spot_id: string; item_id: string; gold: number; stored: number; auto: boolean; is_new: boolean } // gold = 가방이 가득 차 바로 판 골드
   | { type: 'unlock'; spot_id: string }
   | { type: 'upgrade'; upgrade_id: UpgradeId; level: number }
   | { type: 'helper'; spot_id: string; on: boolean }
-  | { type: 'milestone'; milestone_id: string }
+  | { type: 'milestone'; milestone_id: string } // 도감 보상(마일스톤·세트)이 「수령 가능」이 됨
+  | { type: 'reward_claim'; reward_ids: string[] } // 도감 보상 수령 → 보너스 적용
   | { type: 'decor'; action: 'buy' | 'place' | 'move' | 'rotate' | 'retrieve' | 'sell'; decor_id: string; uid: string | null }
-  | { type: 'toast'; text: string; tone: 'info' | 'warn' | 'good' };
+  | { type: 'toast'; text: string; tone: 'info' | 'warn' | 'good' }
+  // 12차: 가방 · 생선가게 · 잡화점
+  | { type: 'bag_full'; gold: number } // 가방이 가득 차 넘친 아이템을 할인가로 판매 (자주 나지 않게 간격을 둔다)
+  | { type: 'shop_sell'; shop: ShopType; gold: number; count: number; multiplier: number; event_bonus: number };
 
 /** 동물 도우미 이름. icon 은 PNG 생성용 원본 이모지 (화면은 icons/ui/helper_{동물}.png 사용) */
 export const HELPER_NAME: Record<SpotDef['helper'], { name: string; icon: string }> = {
@@ -29,12 +35,15 @@ export const HELPER_NAME: Record<SpotDef['helper'], { name: string; icon: string
   rabbit: { name: '토끼', icon: '🐰' },
   squirrel: { name: '다람쥐', icon: '🐿️' },
   fox: { name: '여우', icon: '🦊' },
-  deer: { name: '사슴', icon: '🦌' },
+  dog: { name: '강아지', icon: '🐶' },
 };
 
 export class Game {
   save: SaveState;
   private events: GameEvent[] = [];
+  private last_tap_at: Record<string, number> = {}; // 스팟별 마지막 탭 시각 (연타·중복 입력 무시)
+  private last_bag_full_at = 0; // 「가방 가득」 알림 간격
+  private bag_full_gold = 0; // 알림 사이에 넘쳐서 판 골드 합
 
   constructor(save: SaveState) {
     this.save = save;
@@ -78,31 +87,42 @@ export class Game {
 
   // ── 플레이어 행동 ──
 
-  /** 스팟 탭: 상태에 따라 시작 / 단축 / 수령 */
-  TapSpot(id: string, now: number): void {
+  /**
+   * 스팟 탭: 상태에 따라 즉시 시작(캐스팅·채집) / 잔여 시간 단축(짧으면 즉시 완료) / 즉시 수령
+   * - 같은 스팟을 tap_cooldown_ms 안에 다시 누르면 무시 (더블 입력·멀티 터치로 인한 중복 처리 방지)
+   * - 자동 도우미가 일하는 스팟도 수동 조작 가능. 수령하면 자동 사이클이 바로 이어진다
+   * @returns 실제로 처리했는지
+   */
+  TapSpot(id: string, now: number): boolean {
     const def = SPOT_MAP[id];
     const st = this.save.spots[id];
     if (!def || !st || !st.unlocked) {
-      return;
+      return false;
     }
+    if (now - (this.last_tap_at[id] ?? 0) < SPOT_RULES.tap_cooldown_ms) {
+      return false;
+    }
+    this.last_tap_at[id] = now;
     switch (st.phase) {
       case 'IDLE':
         StartSpot(st, def, this.save, now);
-        this.Emit({ type: 'start', spot_id: id });
+        this.Emit({ type: 'start', spot_id: id, auto: false });
         break;
       case 'WORKING': {
-        const ratio = GAME_CONFIG.spot.tap_boost_ratio;
-        ApplyTapBoost(st, ratio);
-        this.Emit({ type: 'boost', spot_id: id, seconds: st.duration * ratio });
+        const boost = ApplyTapBoost(st, GAME_CONFIG.spot.tap_boost_ratio);
+        this.Emit({ type: 'boost', spot_id: id, seconds: boost.seconds, instant: boost.instant });
+        if (IsSpotFinished(st)) {
+          this.Finish(def, st, now, 0);
+        }
         break;
       }
       case 'COLLECTED':
-        this.Claim(def, st, now, false);
-        if (st.auto) {
+        if (this.Claim(def, st, now, false) && st.auto) {
           StartSpot(st, def, this.save, now);
         }
         break;
     }
+    return true;
   }
 
   UnlockSpot(id: string): boolean {
@@ -165,8 +185,64 @@ export class Game {
     this.Emit({ type: 'upgrade', upgrade_id: id, level: level + 1 });
     if (id === 'auto') {
       this.AutoAssignSlots();
+    } else if (id === 'bag') {
+      SyncBagCapacity(this.save);
     }
     return true;
+  }
+
+  // ── 상점 (12차) ──
+
+  /**
+   * 상점에 판다 — list 가 null 이면 그 상점이 사들이는 품목 전부.
+   * multiplier: 지금 그 상점의 이벤트 배율 (시계·일정은 게임 밖 EventScheduleService 가 계산해 넘긴다)
+   */
+  SellToShop(shop: ShopType, list: Record<string, number> | null, multiplier: number, now: number): SellResult {
+    const result = list ? SellItems(this.save, shop, list, multiplier, now) : SellAllAtShop(this.save, shop, multiplier, now);
+    if (result.count > 0) {
+      this.Emit({ type: 'shop_sell', shop, gold: result.gold, count: result.count, multiplier, event_bonus: result.event_bonus });
+    } else if (result.rejected > 0) {
+      this.Emit({ type: 'toast', text: shop === 'fish' ? '생선가게는 어종만 사요' : '잡화점은 채집물만 사요', tone: 'warn' });
+    }
+    return result;
+  }
+
+  // ── 도감 보상 ──
+
+  /** 도감 보상 수령. reward_id 가 null 이면 수령 가능한 보상을 모두 받는다 */
+  ClaimAlmanacReward(reward_id: string | null, now: number): AlmanacReward[] {
+    let got: AlmanacReward[];
+    if (reward_id) {
+      const one = ClaimReward(this.save, reward_id, now);
+      got = one ? [one] : [];
+    } else {
+      got = ClaimAllRewards(this.save, now);
+    }
+    if (got.length > 0) {
+      this.RescaleWorkingSpots();
+      this.Emit({ type: 'reward_claim', reward_ids: got.map((r) => r.id) });
+    }
+    return got;
+  }
+
+  /**
+   * 속도 보너스가 바뀌면 진행 중인 회차에도 바로 반영한다.
+   * 진행 비율은 유지하고 소요 시간만 새 값으로 바꾼다 (가치·희귀는 지급·굴림 시점에 계산되어 자동 반영)
+   */
+  private RescaleWorkingSpots(): void {
+    for (const def of SPOT_DEFS) {
+      const st = this.save.spots[def.id];
+      if (!st || st.phase !== 'WORKING' || st.duration <= 0) {
+        continue;
+      }
+      const next = GetSpotDuration(def, this.save);
+      if (Math.abs(next - st.duration) < 1e-6) {
+        continue;
+      }
+      const ratio = Math.min(1, st.elapsed / st.duration);
+      st.duration = next;
+      st.elapsed = ratio * next;
+    }
   }
 
   // ── 꾸미기 ──
@@ -255,48 +331,120 @@ export class Game {
   }
 
   Reset(now: number): void {
-    this.save = CreateDefaultSave(now);
+    this.ReplaceSave(CreateDefaultSave(now));
+  }
+
+  /** 세이브 통째로 교체 (초기화·백업 복원). 남아 있던 이벤트·입력 기록도 함께 비운다 */
+  ReplaceSave(save: SaveState): void {
+    this.save = save;
     this.events = [];
+    this.last_tap_at = {};
+    this.bag_full_gold = 0;
+    this.last_bag_full_at = 0;
+  }
+
+  /** 가방 빈칸 (HUD·마커 표시용) */
+  GetBagFree(): number {
+    return GetBagFree(this.save);
   }
 
   // ── 매 프레임 갱신 ──
 
-  Update(now: number): void {
-    const delay_ms = GetAutoDelaySec(this.save) * 1000;
+  /**
+   * 스팟 진행 (deltaTime 누적)
+   * @param dt 지난 프레임 이후 경과(초). SPOT_RULES.max_step_sec 로 잘라 프레임 튐을 막는다
+   */
+  Update(now: number, dt: number): void {
+    const step = Math.max(0, Math.min(dt, SPOT_RULES.max_step_sec));
+    const delay = GetAutoDelaySec(this.save);
     for (const def of SPOT_DEFS) {
       const st = this.save.spots[def.id];
       if (!st || !st.unlocked) {
         continue;
       }
-      if (IsSpotFinished(st, now)) {
-        st.phase = 'COLLECTED';
-        st.ready_at = now;
-        st.pending_item_id = RollLoot(def.loot_table, GetSpotLuck(this.save, def.kind));
-        this.Emit({ type: 'ready', spot_id: def.id });
+      if (st.phase === 'WORKING') {
+        st.elapsed += step;
+        if (IsSpotFinished(st)) {
+          this.Finish(def, st, now, st.elapsed - st.duration);
+        }
+      } else if (st.phase === 'COLLECTED') {
+        st.wait += step;
       }
       if (st.auto) {
-        if (st.phase === 'COLLECTED' && now >= st.ready_at + delay_ms) {
-          this.Claim(def, st, now, true);
-          StartSpot(st, def, this.save, now);
+        if (st.phase === 'COLLECTED' && st.wait >= delay) {
+          // 자동 수령 후 넘친 시간을 다음 회차로 넘겨 사이클이 끊기지 않게 한다
+          const carry = st.wait - delay;
+          if (this.Claim(def, st, now, true)) {
+            StartSpot(st, def, this.save, now, carry);
+          }
         } else if (st.phase === 'IDLE') {
           StartSpot(st, def, this.save, now);
+          this.Emit({ type: 'start', spot_id: def.id, auto: true });
         }
       }
+    }
+    this.FlushBagFull(now);
+  }
+
+  /** 가방이 가득 차 넘친 판매를 모아 일정 간격으로 한 번만 알린다 */
+  private FlushBagFull(now: number): void {
+    if (this.bag_full_gold > 0 && now - this.last_bag_full_at >= 15000) {
+      this.Emit({ type: 'bag_full', gold: this.bag_full_gold });
+      this.bag_full_gold = 0;
+      this.last_bag_full_at = now;
+    }
+  }
+
+  /**
+   * 짧은 자리 비움(탭 전환·새로고침 등, 오프라인 정산 기준 미만)을 작은 간격으로 나눠 따라잡는다.
+   * rAF 가 멈춘 동안 누락된 진행을 메우며, 한 번에 큰 dt 를 넣지 않아 자동 사이클이 정확히 이어진다.
+   */
+  Catchup(seconds: number, now: number): void {
+    let left = Math.max(0, seconds);
+    const step = SPOT_RULES.catchup_step_sec;
+    let guard = 10000;
+    while (left > 1e-6 && guard-- > 0) {
+      const d = Math.min(step, left);
+      this.Update(now, d);
+      left -= d;
     }
   }
 
   // ── 내부 ──
 
-  private Claim(def: SpotDef, st: SpotState, now: number, auto: boolean): void {
+  /** WORKING → COLLECTED. 획득물은 이때 확정 (overflow = 완료 후 넘친 시간) */
+  private Finish(def: SpotDef, st: SpotState, now: number, overflow: number): void {
+    if (st.phase !== 'WORKING') {
+      return;
+    }
+    st.phase = 'COLLECTED';
+    st.elapsed = st.duration;
+    st.ready_at = now;
+    st.wait = Math.max(0, overflow);
+    st.pending_item_id = RollLoot(def.loot_table, GetSpotLuck(this.save, def.kind));
+    this.Emit({ type: 'ready', spot_id: def.id });
+  }
+
+  /** COLLECTED 일 때만 1회 지급하고 즉시 IDLE 로 바꾼다 (수동·자동이 겹쳐도 중복 지급 불가) */
+  private Claim(def: SpotDef, st: SpotState, now: number, auto: boolean): boolean {
+    if (st.phase !== 'COLLECTED') {
+      return false;
+    }
     const item_id = st.pending_item_id ?? RollLoot(def.loot_table, GetSpotLuck(this.save, def.kind));
-    const result = GrantItem(this.save, item_id, 1, GetSpotValueMul(this.save, def.kind), now);
     st.phase = 'IDLE';
     st.pending_item_id = null;
     st.ready_at = 0;
-    this.Emit({ type: 'loot', spot_id: def.id, item_id, gold: result.gold, auto, is_new: result.is_new });
+    st.wait = 0;
+    st.elapsed = 0;
+    const result = GrantItem(this.save, item_id, 1, now);
+    this.Emit({ type: 'loot', spot_id: def.id, item_id, gold: result.gold, stored: result.stored, auto, is_new: result.is_new });
+    if (result.overflow > 0) {
+      this.bag_full_gold += result.gold;
+    }
     for (const m of result.new_milestones) {
       this.Emit({ type: 'milestone', milestone_id: m.id });
     }
+    return true;
   }
 
   /** 남는 자동 슬롯을 아직 도우미가 없는 열린 스팟에 순서대로 배정 */

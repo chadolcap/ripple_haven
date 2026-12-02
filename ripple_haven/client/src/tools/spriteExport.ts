@@ -22,10 +22,13 @@ import {
   DrawFishTrap,
   DrawFlower,
   DrawFlowerBed,
+  DrawHammock,
   DrawLantern,
   DrawMushroom,
   DrawPine,
   DrawRock,
+  DrawFishShop,
+  DrawGeneralStore,
   DrawShell,
   DrawSignpost,
   DrawStarfish,
@@ -115,9 +118,6 @@ AddJob('tiles', 'tile_water_pond', (ctx) => DrawDiamond(ctx, '#6fd3ec', '#6fd3ec
 
 AddJob('props', 'pine_light', (ctx) => DrawPine(ctx, 0, 0, 0, 1));
 AddJob('props', 'pine_dark', (ctx) => DrawPine(ctx, 0, 0, 1, 1));
-AddJob('props', 'tent_orange', (ctx) => DrawTent(ctx, 0, 0, '#f08a3c'));
-AddJob('props', 'tent_blue', (ctx) => DrawTent(ctx, 0, 0, '#4a8fd8'));
-AddJob('props', 'tent_yellow', (ctx) => DrawTent(ctx, 0, 0, '#f5c542'));
 AddJob('props', 'rock', (ctx) => DrawRock(ctx, 0, 0, 1));
 AddJob('props', 'mushroom_red', (ctx) => DrawMushroom(ctx, 0, 0, '#e86a5a', 1));
 AddJob('props', 'mushroom_orange', (ctx) => DrawMushroom(ctx, 0, 0, '#f29a3a', 1));
@@ -160,26 +160,45 @@ for (let k = 0; k < WATERFALL_FRAMES; k++) {
   });
 }
 
-// ── 꾸미기 데코 (props/decor_{id}.png, 기준점 = footprint 중심, rotation 0 방향) ──
+// ── 꾸미기 데코 (props/decor_{id}.png 앞면, props/decor_{id}_back.png 뒷면, 기준점 = footprint 중심) ──
+// 회전 0 = 앞면, 1 = 앞면 좌우 반전, 2 = 뒷면, 3 = 뒷면 좌우 반전 (render/assets.ts 의 GetDecorSprite)
 
-const DECOR_DRAW: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
-  bench: (ctx) => DrawBench(ctx, 0, 0),
-  lantern: (ctx) => DrawLantern(ctx, 0, 0),
-  flower_bed: (ctx) => DrawFlowerBed(ctx, 0, 0),
-  signpost: (ctx) => DrawSignpost(ctx, 0, 0),
-  fish_trap: (ctx) => DrawFishTrap(ctx, 0, 0),
-  tent_mint: (ctx) => DrawTent(ctx, 0, 0, '#7fd6b8'),
-  fish_statue: (ctx) => DrawFishStatue(ctx, 0, 0),
-  bait_booth: (ctx) => DrawBaitBooth(ctx, 0, 0),
+const DECOR_DRAW: Record<string, (ctx: CanvasRenderingContext2D, back: boolean) => void> = {
+  bench: (ctx, back) => DrawBench(ctx, 0, 0, back),
+  lantern: (ctx, back) => DrawLantern(ctx, 0, 0, back),
+  flower_bed: (ctx, back) => DrawFlowerBed(ctx, 0, 0, back),
+  signpost: (ctx, back) => DrawSignpost(ctx, 0, 0, back),
+  fish_trap: (ctx, back) => DrawFishTrap(ctx, 0, 0, back),
+  tent_mint: (ctx, back) => DrawTent(ctx, 0, 0, '#7fd6b8', back),
+  // 맵 소품이던 파랑·주황·노랑 텐트를 꾸미기로 (실제 그림은 직접 만든 custom PNG — 이 코드 그림은 대체용)
+  tent_blue: (ctx, back) => DrawTent(ctx, 0, 0, '#4a8fd8', back),
+  tent_orange: (ctx, back) => DrawTent(ctx, 0, 0, '#f08a3c', back),
+  tent_yellow: (ctx, back) => DrawTent(ctx, 0, 0, '#f5c542', back),
+  fish_statue: (ctx, back) => DrawFishStatue(ctx, 0, 0, back),
+  hammock: (ctx, back) => DrawHammock(ctx, 0, 0, back),
+  // 맵 정리: 2×2 → 1×1 칸 — 같은 그림을 55% 로 줄여 한 칸에 맞춘다
+  bait_booth: (ctx, back) => {
+    ctx.scale(0.55, 0.55);
+    DrawBaitBooth(ctx, 0, 0, back);
+  },
 };
 for (const def of DECOR_DEFS) {
   const draw = DECOR_DRAW[def.id];
   if (draw) {
-    AddJob('props', DecorSpriteId(def.id), draw);
+    AddJob('props', DecorSpriteId(def.id), (ctx) => draw(ctx, false));
+    AddJob('props', DecorSpriteId(def.id, true), (ctx) => draw(ctx, true));
   } else {
     console.warn(`[sprite-export] 데코 원본 그림 없음: ${def.id}`);
   }
 }
+
+// ── 상점 (12차): 생선가게·잡화점 뒤판/앞판 (기준점 = 2×1 footprint 중심) ──
+// 주인 그림(characters/cat_*, raccoon_*)은 클레이 동물 PNG 를 바탕으로 직접 만든 custom 그림이다
+
+AddJob('props', 'fish_shop_back', (ctx) => DrawFishShop(ctx, 0, 0, 'back'));
+AddJob('props', 'fish_shop_front', (ctx) => DrawFishShop(ctx, 0, 0, 'front'));
+AddJob('props', 'general_store_back', (ctx) => DrawGeneralStore(ctx, 0, 0, 'back'));
+AddJob('props', 'general_store_front', (ctx) => DrawGeneralStore(ctx, 0, 0, 'front'));
 
 // ── 캐릭터 (모두 오른쪽을 바라보는 그림 — 왼쪽은 게임에서 좌우 반전) ──
 
@@ -189,7 +208,7 @@ AddJob('characters', 'caretaker_walk_1', (ctx) => DrawCaretaker(ctx, 0, 0, (3 * 
 AddJob('characters', 'caretaker_rod', (ctx) => DrawCaretaker(ctx, 0, 0, 0, { walking: false, facing: 1, tool: 'rod' }));
 AddJob('characters', 'caretaker_net', (ctx) => DrawCaretaker(ctx, 0, 0, 0, { walking: false, facing: 1, tool: 'net' }));
 
-const SPECIES: HelperSpecies[] = ['bear', 'rabbit', 'squirrel', 'fox', 'deer'];
+const SPECIES: HelperSpecies[] = ['bear', 'rabbit', 'squirrel', 'fox', 'dog'];
 const ACTIONS: AnimalAction[] = ['idle', 'fish', 'inspect', 'cheer'];
 for (const species of SPECIES) {
   for (const action of ACTIONS) {
@@ -206,7 +225,7 @@ interface IconJob {
 
 const icon_jobs: IconJob[] = [];
 for (const item of ITEM_DEFS) {
-  icon_jobs.push({ file: `icons/items/${item.id}.png`, emoji: item.icon });
+  icon_jobs.push({ file: `icons/items/${item.icon_key}.png`, emoji: item.icon });
 }
 for (const [name, emoji] of Object.entries(UI_ICON_EMOJI)) {
   icon_jobs.push({ file: `icons/ui/${name}.png`, emoji });
@@ -354,6 +373,13 @@ async function RunExport(): Promise<void> {
 
   const manifest: Record<string, SpriteInfo> = {};
   for (const job of jobs) {
+    // 직접 만든 그림("source": "custom")은 「기존 파일 건너뛰기」 체크와 상관없이 절대 덮어쓰지 않는다
+    if (old_manifest[job.id]?.source === 'custom') {
+      manifest[job.id] = old_manifest[job.id];
+      skipped++;
+      Log(`보호     ${job.file} (custom)`);
+      continue;
+    }
     const { blob, info } = await RenderSprite(job);
     const result = await Upload(job.file, blob, skip_existing);
     manifest[job.id] = result === 'skipped' && old_manifest[job.id] ? old_manifest[job.id] : info;
@@ -378,6 +404,12 @@ async function RunExport(): Promise<void> {
     Log(`${result === 'saved' ? '저장' : '건너뜀'}  ${job.file}`);
   }
 
+  // 생성 작업에 없는, 직접 추가한 custom 스프라이트 항목도 그대로 남긴다
+  for (const [id, info] of Object.entries(old_manifest)) {
+    if (!manifest[id] && info.source === 'custom') {
+      manifest[id] = info;
+    }
+  }
   const json = new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' });
   await Upload(SPRITE_MANIFEST_FILE, json, false);
   Log(`\n완료 — 저장 ${saved}개, 건너뜀 ${skipped}개, 스프라이트 ${jobs.length}개 / 아이콘 ${icon_jobs.length}개`);

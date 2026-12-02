@@ -1,5 +1,6 @@
 import { DOCK_Z, MAP_ROWS, TILE_Z, type TileType } from '../data/mapLayout';
 import { SPOT_DEFS } from '../data/spots';
+import { FindStationAtTile } from '../data/stations';
 import type { Rect } from './camera';
 import { WorldToScreen } from './iso';
 import type { TilePos } from './types';
@@ -30,10 +31,10 @@ export function IsWaterTile(tile: TileType): boolean {
   return tile === '~' || tile === '-' || tile === 'p' || tile === 'd';
 }
 
-/** 운영자가 걸어갈 수 있는 타일 */
+/** 운영자가 걸어갈 수 있는 타일 (생선가게·잡화점 건물은 제외) */
 export function IsWalkable(col: number, row: number): boolean {
   const tile = GetTile(col, row);
-  return tile === 'g' || tile === '.' || tile === 'h' || tile === 'd';
+  return (tile === 'g' || tile === '.' || tile === 'h' || tile === 'd') && !FindStationAtTile({ col, row });
 }
 
 export function FindSpotAtTile(pos: TilePos): string | null {

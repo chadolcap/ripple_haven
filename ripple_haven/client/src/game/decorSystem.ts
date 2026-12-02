@@ -4,11 +4,12 @@ import { GetTile, GetTileZ, MAP_COL_COUNT, MAP_ROW_COUNT } from '../core/world';
 import { DECOR_MAP } from '../data/decor';
 import { MAP_PROPS, type TileType } from '../data/mapLayout';
 import { SPOT_DEFS } from '../data/spots';
+import { GetStationTiles, STATION_DEFS } from '../data/stations';
 
 /**
  * 꾸미기 배치 규칙 (footprint 점유 관리)
  * - 배치 가능 지형: 잔디 / 모래 / 고지대. footprint 의 모든 타일은 같은 높이여야 한다
- * - 고정 점유: 기본 소품(MAP_PROPS), 스팟 타일과 서는 타일, 운영자 집 타일
+ * - 고정 점유: 기본 소품(MAP_PROPS), 스팟 타일과 서는 타일, 운영자 집 타일, 생선가게·잡화점 건물
  * - 동적 점유: 이미 배치된 데코의 footprint
  */
 
@@ -33,15 +34,27 @@ export function TileKey(col: number, row: number): number {
 /** 지형 소품·스팟 등 고정 점유 타일 (한 번만 계산) */
 const STATIC_BLOCKED: Set<number> = (() => {
   const set = new Set<number>();
+  // 비켜나는 장식(blocks_decor 가 아닌 꽃·돌·조개 등)은 막지 않는다 — 꾸미기가 놓이면 renderer 가 그리지 않는다
   for (const prop of MAP_PROPS) {
-    set.add(TileKey(prop.col, prop.row));
+    if (prop.blocks_decor) {
+      set.add(TileKey(prop.col, prop.row));
+    }
   }
   for (const def of SPOT_DEFS) {
     set.add(TileKey(def.tile.col, def.tile.row));
     set.add(TileKey(def.stand_tile.col, def.stand_tile.row));
+    for (const tree of def.trees ?? []) {
+      set.add(TileKey(tree.col, tree.row)); // 벌목장 나무
+    }
   }
   const home = GAME_CONFIG.caretaker.home_tile;
   set.add(TileKey(home.col, home.row));
+  // 생선가게·잡화점 건물 (12차)
+  for (const st of STATION_DEFS) {
+    for (const t of GetStationTiles(st)) {
+      set.add(TileKey(t.col, t.row));
+    }
+  }
   return set;
 })();
 

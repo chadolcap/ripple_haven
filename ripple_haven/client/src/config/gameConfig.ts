@@ -1,7 +1,9 @@
+import { BONUS_CAPS, ECONOMY_BALANCE, OFFLINE_BALANCE, TAP_BALANCE } from './balance';
+
 /**
  * 게임 전역 설정값
  * - 표시/조작/저장/오프라인 관련 수치는 이 파일에서만 조정한다.
- * - 아이템·스팟·업그레이드 밸런스는 src/data/ 폴더를 수정한다.
+ * - 성장 속도·비용·확률 같은 밸런스 수치는 config/balance.ts 에 있다 (여기서는 그 값을 참조만 한다).
  */
 export const GAME_CONFIG = {
   // 아이소메트릭 타일 (2:1 비율)
@@ -24,8 +26,8 @@ export const GAME_CONFIG = {
   },
 
   spot: {
-    tap_boost_ratio: 0.15, // 진행 중 탭 시 전체 소요 시간 대비 단축 비율
-    marker_radius: 21, // 스팟 마커 반지름(화면 px)
+    tap_boost_ratio: TAP_BALANCE.boost_ratio, // 진행 중 탭 시 전체 소요 시간 대비 단축 비율
+    marker_radius: 17, // 스팟 마커 반지름(화면 px) — 21 에서 20% 축소 (안쪽 아이콘도 같은 비율)
     marker_hit_radius: 30, // 마커 터치 판정 반지름(화면 px)
   },
 
@@ -36,27 +38,27 @@ export const GAME_CONFIG = {
 
   save: {
     key: 'ripple_haven_save_v1', // 키는 유지 (구버전 세이브를 그대로 읽어 마이그레이션)
-    version: 2, // v2: almanac / placed_decorations / decor_inventory 추가
+    version: 7, // v2: almanac / placed_decorations / decor_inventory, v3: pending_offline, v4: 도감 seen·last_acquired_at, v5: claimed_rewards, v6: 가방, v7: 생선가게·잡화점·이벤트 알림 (스시 식당 제거)
     autosave_interval_ms: 5000,
+    backup_key: 'ripple_haven_auto_backup', // 자동 백업 슬롯 (초기화·복원 직전, 주기적)
+    corrupt_key: 'ripple_haven_corrupt', // 읽지 못한 원본 세이브 보관
+    backup_interval_ms: 10 * 60 * 1000, // 주기적 자동 백업 간격
+    clock_skew_tolerance_sec: 60, // 마지막 저장 시각이 이만큼 미래면 기기 시계가 뒤로 간 것으로 판단
   },
 
   offline: {
-    max_hours: 8, // 오프라인 보상 최대 인정 시간
-    efficiency: 0.8, // 오프라인 효율 (1.0 = 접속 중과 동일)
+    max_hours: OFFLINE_BALANCE.max_hours, // 오프라인 보상 기본 최대 인정 시간 (업그레이드 「쉼터 정비」·데코로 늘어남)
+    efficiency: OFFLINE_BALANCE.efficiency, // 오프라인 효율 (1.0 = 접속 중과 동일)
     min_seconds: 30, // 이 시간 미만 이탈은 오프라인 보상 계산 생략
     simulate_cap: 400, // 스팟당 실제 확률 굴림 최대 횟수 (초과분은 비율 환산)
   },
 
   economy: {
-    start_gold: 0,
+    start_gold: ECONOMY_BALANCE.start_gold,
   },
 
   // 데코 + 도감 마일스톤 보너스 합산 상한 (스팟 종류별로 적용)
-  bonus: {
-    max_speed: 0.4, // 소요 시간 최대 40% 감소
-    max_value: 1.5, // 판매 가치 최대 +150%
-    max_luck: 1.5, // 희귀 이상 가중치 최대 +150%
-  },
+  bonus: BONUS_CAPS, // 값은 config/balance.ts
 
   render: {
     max_dpr: 2,

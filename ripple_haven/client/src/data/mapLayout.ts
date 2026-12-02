@@ -10,11 +10,11 @@ export type TileType = '~' | '-' | '.' | 'g' | 'h' | 'p' | 'd';
 
 export const MAP_ROWS: string[] = [
   '~~~~~~~~~~~~~~~~', // 0
-  '~~~hhhggggggg~~~', // 1
+  '~~hhhhggggggg~~~', // 1  ((2,1) 맨 위 꼭짓점을 고지대로 메워 「해안 절벽」 낚시터로)
   '~~hhhhgggggggg~~', // 2
   '~-hhhhggggggggg~', // 3
-  '~-gpppggggggggg~', // 4
-  '~-gpppggggggggg~', // 5
+  '~-gggggggggggggg~', // 4  (맵 정리: 위쪽 호수를 잔디로 — 섬 둘레가 모두 낚시터라 호수는 공간만 차지했다)
+  '~-gggggggggggggg~', // 5
   '~-ggggggggggggg~', // 6
   '~-gggggggggggg-~', // 7
   '~-.gggggggggggg~', // 8
@@ -46,6 +46,8 @@ export const DOCK_Z = -0.2;
  * - sprite: public/assets/sprites.json 의 스프라이트 id (= PNG 파일명)
  *   특수 id: 'campfire' (campfire_base + campfire_flame 흔들림), 'waterfall' (waterfall_0~5 프레임 애니메이션)
  *   'flower_' 로 시작하면 바람에 살랑이는 연출이 붙는다
+ * - blocks_decor: true 면 그 칸에 꾸미기를 놓을 수 없다 (모닥불·해안 소나무·통나무 더미 등 큰 소품)
+ *   기본(false)은 「비켜나는 장식」 — 꾸미기를 막지 않고, 그 칸에 꾸미기가 놓이면 그리지 않는다 (회수하면 다시 보임)
  */
 export interface PropDef {
   sprite: string;
@@ -53,46 +55,36 @@ export interface PropDef {
   row: number;
   scale?: number;
   depth_bias?: number;
+  blocks_decor?: boolean;
 }
 
 /** 정적 소품 배치 (2주차 꾸미기 시스템과는 별개인 기본 지형 장식) */
 export const MAP_PROPS: PropDef[] = [
-  // 고지대 + 폭포
-  { sprite: 'waterfall', col: 3, row: 3, depth_bias: -0.4 },
-  { sprite: 'pine_light', col: 2, row: 2, scale: 0.9 },
-  { sprite: 'pine_dark', col: 4, row: 1, scale: 0.95 },
+  // 고지대 (맵 정리: 호수와 함께 폭포 제거 / (2,2) 소나무는 해안 절벽 낚시 모습을 가려서 제거, (4,1) 소나무는 오른쪽 숲으로)
   { sprite: 'mushroom_red', col: 5, row: 2 },
   { sprite: 'flower_yellow', col: 4, row: 2 },
   { sprite: 'rock', col: 5, row: 3, scale: 0.7 },
   { sprite: 'flower_pink', col: 2, row: 3 },
 
-  // 침엽수 숲 (화면 오른쪽 위 가장자리)
-  { sprite: 'pine_light', col: 6, row: 1 },
-  { sprite: 'pine_dark', col: 8, row: 1, scale: 1.1 },
-  { sprite: 'pine_light', col: 10, row: 1, scale: 1.05 },
-  { sprite: 'pine_dark', col: 12, row: 1 },
-  { sprite: 'pine_dark', col: 7, row: 2, scale: 0.95 },
-  { sprite: 'pine_light', col: 9, row: 2 },
-  { sprite: 'pine_dark', col: 11, row: 2, scale: 1.1 },
-  { sprite: 'pine_light', col: 13, row: 2, scale: 0.95 },
-  { sprite: 'pine_light', col: 12, row: 3, scale: 0.85 },
-  { sprite: 'pine_dark', col: 14, row: 3 },
-  { sprite: 'pine_dark', col: 14, row: 5, scale: 0.9 },
-  { sprite: 'mushroom_orange', col: 10, row: 3, scale: 1.1 },
-  { sprite: 'mushroom_red', col: 13, row: 4 },
-  { sprite: 'mushroom_red', col: 14, row: 6, scale: 0.8 },
+  // 침엽수 숲: 해안선 소나무 7그루 (풍경 — 벌목은 안쪽 줄 「벌목장」 나무 2그루에서, data/spots.ts)
+  { sprite: 'pine_dark', col: 6, row: 1, scale: 1.05, blocks_decor: true },
+  { sprite: 'pine_light', col: 11, row: 1, scale: 1.05, blocks_decor: true },
+  { sprite: 'pine_dark', col: 12, row: 1, scale: 1.1, blocks_decor: true },
+  { sprite: 'pine_light', col: 12, row: 2, scale: 0.95, blocks_decor: true },
+  { sprite: 'pine_light', col: 13, row: 2, blocks_decor: true },
+  { sprite: 'pine_dark', col: 14, row: 3, scale: 1.05, blocks_decor: true },
+  { sprite: 'pine_light', col: 15, row: 4, scale: 0.95, blocks_decor: true },
+  // 침엽수 숲 채집 스팟 (꾸미기 공간 정리: 가운데 (10,3) → 오른쪽 숲 가장자리 (14,6))
+  { sprite: 'mushroom_orange', col: 14, row: 6, scale: 1.1 },
   { sprite: 'bush', col: 6, row: 3, scale: 0.8 },
 
-  // 캠프장
-  { sprite: 'tent_orange', col: 9, row: 5 },
-  { sprite: 'tent_blue', col: 11, row: 5 },
-  { sprite: 'tent_yellow', col: 12, row: 7 },
-  { sprite: 'campfire', col: 8, row: 6 },
+  // 캠프장 (맵 정리: 처음부터 있던 텐트 3개 제거 — 그 자리는 꾸미기로 채운다)
+  { sprite: 'campfire', col: 8, row: 6, blocks_decor: true }, // 캠프장 랜드마크 — 고정 (그루터기·양동이는 비켜나는 장식)
   { sprite: 'stump', col: 7, row: 6 },
   { sprite: 'bucket', col: 5, row: 7 },
 
-  // 꽃 덤불 스팟 주변
-  { sprite: 'bush_flower', col: 9, row: 8 },
+  // 꽃 덤불 스팟 (꾸미기 공간 정리: 가운데 (9,8) → 남동쪽 해안 가장자리 (12,11)). 주변 꽃은 비켜나는 장식으로 남김
+  { sprite: 'bush_flower', col: 12, row: 11 },
   { sprite: 'flower_pink', col: 10, row: 9 },
   { sprite: 'flower_purple', col: 12, row: 9 },
   { sprite: 'flower_yellow', col: 6, row: 8 },
@@ -105,8 +97,7 @@ export const MAP_PROPS: PropDef[] = [
   { sprite: 'rock', col: 2, row: 8, scale: 1.2 },
   { sprite: 'rock', col: 1, row: 10, scale: 1.0 },
   { sprite: 'rock', col: 3, row: 10, scale: 0.6 },
-  { sprite: 'rock', col: 2, row: 5, scale: 0.8 },
-  { sprite: 'rock', col: 2, row: 4, scale: 0.55 },
+  { sprite: 'rock', col: 2, row: 5, scale: 0.8 }, // (2,4) 작은 바위는 맵 정리 때 개울 어귀(현 해안 절벽) 스팟 자리로 치움
   { sprite: 'shell_pink', col: 2, row: 9 },
   { sprite: 'shell_pink', col: 4, row: 11 },
   { sprite: 'shell_peach', col: 6, row: 11 },
