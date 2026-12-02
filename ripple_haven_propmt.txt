@@ -521,5 +521,17 @@ Isolated on a solid light-green background, 3D model render, high angle perspect
 
 
 ===============================================
-fox_idle.png 를 기본으로 하여 fox_idle, fox_idle 이미지 변경
+fox_idle.png 를 기본으로 하여 fox_cheer, fox_inspect 이미지 변경
+
+
+cat_idle.png 를 기본으로 하여 cat_cheer 이미지 변경
+raccoon_idle.png 를 기본으로 하여 raccoon_cheer 이미지 변경
+
+
+
+내가 decor_tent_mint.png 이미지를 변경 했다. 이 이미지를 기반으로 색상을 민트로 변경하고, decor_tent_mint_back 생성.
+tent_blue.png 이미지를 기반으로 tent_orange, tent_yellow 이미지 생성
+텐트 사이즈에 대한 asset.md 값 적용
+
+
 
