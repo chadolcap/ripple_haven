@@ -1,3 +1,4 @@
+import { DECOR_BALANCE, DECOR_EXTRA_BALANCE, REMOVED_DECOR_REFUND } from '../config/balance';
 import { MoverSortKey, type FootprintBox } from '../core/iso';
 import { GetTile, IsWalkable, IsWaterTile } from '../core/world';
 import { DECOR_MAP } from '../data/decor';
@@ -77,9 +78,10 @@ T('배치하면 보너스가 즉시 더해지고, 회수하면 즉시 빠진다'
   Expect(game.BuyDecor('bench'), '구매');
   const uid = game.PlaceDecor('bench', 6, 10, 0, NOW);
   Expect(uid !== null, '배치 성공');
-  ExpectClose(GetBonuses(game.save, 'fishing').value, 0.04, '배치 후 가치');
+  // 통나무 벤치 = 벌목 가치 (꾸미기 정리 2026-12-03)
+  ExpectClose(GetBonuses(game.save, 'chopping').value, DECOR_BALANCE.bench.bonus_value, '배치 후 가치');
   Expect(game.RetrieveDecor(uid!), '회수');
-  ExpectClose(GetBonuses(game.save, 'fishing').value, 0, '회수 후 가치');
+  ExpectClose(GetBonuses(game.save, 'chopping').value, 0, '회수 후 가치');
   Expect(game.save.decor_inventory.bench === 1, '보관함으로 돌아옴');
 });
 
@@ -88,25 +90,71 @@ T('이동·회전해도 보너스는 한 번만 센다', () => {
   game.BuyDecor('lantern');
   const uid = game.PlaceDecor('lantern', 8, 5, 0, NOW)!;
   Expect(game.MoveDecor(uid, 8, 5, 1), '회전');
-  ExpectClose(GetBonuses(game.save, 'gathering').speed, 0.03, '속도');
+  ExpectClose(GetBonuses(game.save, 'gathering').speed, DECOR_BALANCE.lantern.bonus_value, '속도');
 });
 
-T('해먹을 놓으면 오프라인 상한이 즉시 +2시간', () => {
+T('해먹은 전체 가치 보너스이고, 오프라인 상한은 바꾸지 않는다 (꾸미기 정리 2026-12-03)', () => {
   const game = RichGame();
   const before = GetOfflineCapHours(game.save);
   game.BuyDecor('hammock');
   Expect(game.PlaceDecor('hammock', 9, 4, 0, NOW) !== null, '배치');
-  ExpectClose(GetOfflineCapHours(game.save), before + 2, '상한');
-  ExpectClose(GetFinalStats(game.save, 'fishing').offline_hours, before + 2, '최종 수치와 일치');
+  for (const kind of ['fishing', 'gathering', 'chopping'] as const) {
+    ExpectClose(GetBonuses(game.save, kind).value, DECOR_BALANCE.hammock.bonus_value, `${kind} 가치`);
+  }
+  ExpectClose(GetOfflineCapHours(game.save), before, '상한 그대로');
+  ExpectClose(GetFinalStats(game.save, 'fishing').offline_hours, before, '최종 수치와 일치');
 });
 
-T('대상이 다른 보너스는 섞이지 않는다 (미끼 부스 = 낚시 희귀만)', () => {
+T('주인공 석상은 전체 속도·가치·희귀를 한꺼번에 올리고, 회수하면 모두 빠진다', () => {
   const game = RichGame();
+  game.BuyDecor('fish_statue');
+  const uid = game.PlaceDecor('fish_statue', 8, 5, 0, NOW);
+  Expect(uid !== null, '배치');
+  for (const kind of ['fishing', 'gathering', 'chopping'] as const) {
+    const b = GetBonuses(game.save, kind);
+    ExpectClose(b.speed, DECOR_BALANCE.fish_statue.bonus_value, `${kind} 속도`);
+    ExpectClose(b.value, DECOR_EXTRA_BALANCE.fish_statue.value!, `${kind} 가치`);
+    ExpectClose(b.luck, DECOR_EXTRA_BALANCE.fish_statue.luck!, `${kind} 희귀`);
+  }
+  Expect(game.RetrieveDecor(uid!), '회수');
+  const b = GetBonuses(game.save, 'fishing');
+  ExpectClose(b.speed + b.value + b.luck, 0, '회수 후 0');
+});
+
+T('꾸미기에서 빠진 민트 텐트는 불러올 때 구매가만큼 환불한다', () => {
+  const save = CreateDefaultSave(NOW);
+  const raw = JSON.parse(JSON.stringify(save));
+  raw.gold = 100;
+  raw.decor_inventory = { tent_mint: 2 };
+  raw.placed_decorations = [{ uid: 'm', decor_id: 'tent_mint', col: 8, row: 5, rotation: 0 }];
+  const restored = MigrateSave(raw, NOW)!;
+  ExpectClose(restored.gold, 100 + REMOVED_DECOR_REFUND.tent_mint * 3, '환불 골드');
+  Expect(restored.placed_decorations.length === 0 && !('tent_mint' in restored.decor_inventory), '목록에서 사라짐');
+  ExpectClose(MigrateSave(JSON.parse(JSON.stringify(restored)), NOW)!.gold, restored.gold, '다시 불러와도 한 번만');
+});
+
+T('같은 대상 안에서는 속도 < 가치 < 희귀 순으로 비싸다', () => {
+  const groups = [['tent_blue', 'flower_bed', 'signpost'], ['tent_orange', 'fish_trap', 'sandcastle'], ['tent_yellow', 'bench', 'mailbox'], ['lantern', 'hammock', 'bait_booth']];
+  for (const [speed, value, luck] of groups) {
+    Expect(DECOR_MAP[speed].bonus_type === 'speed' && DECOR_MAP[value].bonus_type === 'value' && DECOR_MAP[luck].bonus_type === 'luck', `종류 ${speed}/${value}/${luck}`);
+    Expect(DECOR_MAP[speed].cost < DECOR_MAP[value].cost && DECOR_MAP[value].cost < DECOR_MAP[luck].cost, `가격 순서 ${speed}/${value}/${luck}`);
+  }
+  Expect(DECOR_MAP.fish_statue.cost > DECOR_MAP.bait_booth.cost, '석상이 가장 비싸다');
+});
+
+T('대상이 다른 보너스는 섞이지 않는다 (모래성 = 낚시 희귀만, 미끼 부스 = 전체 희귀)', () => {
+  const game = RichGame();
+  game.BuyDecor('sandcastle');
+  const castle = game.PlaceDecor('sandcastle', 8, 5, 0, NOW);
+  Expect(castle !== null, '모래성 배치');
+  ExpectClose(GetBonuses(game.save, 'fishing').luck, DECOR_BALANCE.sandcastle.bonus_value, '모래성 낚시 희귀');
+  ExpectClose(GetBonuses(game.save, 'gathering').luck, 0, '모래성 채집 희귀 없음');
+  game.RetrieveDecor(castle!);
   game.BuyDecor('bait_booth');
   // (2,6) 은 12차부터 생선가게 자리라 캠프장 옆 빈 2×2 칸 (10,6) 에 놓는다
   Expect(game.PlaceDecor('bait_booth', 10, 6, 0, NOW) !== null, '배치');
-  ExpectClose(GetBonuses(game.save, 'fishing').luck, 0.15, '낚시 희귀');
-  ExpectClose(GetBonuses(game.save, 'gathering').luck, 0, '채집 희귀');
+  ExpectClose(GetBonuses(game.save, 'fishing').luck, DECOR_BALANCE.bait_booth.bonus_value, '낚시 희귀');
+  ExpectClose(GetBonuses(game.save, 'gathering').luck, DECOR_BALANCE.bait_booth.bonus_value, '채집 희귀 (전체 대상)');
 });
 
 // ── 저장 · 복원 ──

@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from '../config/gameConfig';
+import { REMOVED_DECOR_REFUND } from '../config/balance';
 import type { AlmanacEntry, EventNoticeState, OfflineReport, PlacedDecor, SaveState, ShopRecord, ShopType, SpotPhase, SpotState, UpgradeId } from '../core/types';
 import { ALMANAC_MILESTONES } from '../data/almanac';
 import { DECOR_MAP } from '../data/decor';
@@ -145,14 +146,17 @@ function NormalizeAlmanac(raw: RawSave): Record<string, AlmanacEntry> {
 
 /**
  * 데코: 배치 목록과 보관함을 검증한다.
- * - 알 수 없는 데코 id 는 버림
+ * - 알 수 없는 데코 id 는 버림 (꾸미기 목록에서 빠진 데코는 REMOVED_DECOR_REFUND 만큼 골드로 환불)
  * - 맵 변경 등으로 더 이상 놓을 수 없는(겹침·물 위) 데코는 보관함으로 돌려보냄
  */
 function NormalizeDecor(raw: RawSave, out: SaveState): void {
   const inventory: Record<string, number> = {};
+  let refund = 0; // 목록에서 빠진 데코(REMOVED_DECOR_REFUND) 환불액 — 세이브에서 사라지므로 한 번만 돌려준다
   for (const [id, count] of Object.entries(SafeCountMap(raw.decor_inventory))) {
     if (DECOR_MAP[id] && count > 0) {
       inventory[id] = Math.floor(count);
+    } else if (REMOVED_DECOR_REFUND[id] && count > 0) {
+      refund += REMOVED_DECOR_REFUND[id] * Math.floor(count);
     }
   }
   out.decor_inventory = inventory;
@@ -161,6 +165,9 @@ function NormalizeDecor(raw: RawSave, out: SaveState): void {
   const used_uids = new Set<string>();
   for (const item of list as Partial<PlacedDecor>[]) {
     if (!item || typeof item !== 'object' || typeof item.decor_id !== 'string' || !DECOR_MAP[item.decor_id]) {
+      if (item && typeof item === 'object' && typeof item.decor_id === 'string' && REMOVED_DECOR_REFUND[item.decor_id]) {
+        refund += REMOVED_DECOR_REFUND[item.decor_id];
+      }
       continue;
     }
     const placed: PlacedDecor = {
@@ -178,6 +185,7 @@ function NormalizeDecor(raw: RawSave, out: SaveState): void {
       inventory[placed.decor_id] = (inventory[placed.decor_id] ?? 0) + 1;
     }
   }
+  out.gold += refund;
 }
 
 /**

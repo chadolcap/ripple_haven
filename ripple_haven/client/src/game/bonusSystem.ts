@@ -1,5 +1,5 @@
 import { GAME_CONFIG } from '../config/gameConfig';
-import type { BonusTarget, BonusType, PlacedDecor, SaveState, SpotKind } from '../core/types';
+import type { BonusTarget, BonusType, DecorDef, PlacedDecor, SaveState, SpotKind } from '../core/types';
 import { BONUS_INFO, BONUS_TARGET_LABEL, DECOR_MAP } from '../data/decor';
 import { ALMANAC_REWARD_MAP } from './almanacSystem';
 import { CalcDurationMul, CalcRestHours, CalcToolLuck, CalcValueMul, GetUpgradeLevel } from './upgradeSystem';
@@ -84,6 +84,10 @@ export function ListBonusSources(placed: readonly PlacedDecor[], claimed_ids: re
     }
     used.add(key);
     out.push({ source: 'decor', id: p.uid, type: def.bonus_type, value: def.bonus_value, target: def.bonus_target });
+    // 보너스가 여러 개인 데코(주인공 석상) — 같은 배치에서 나온 추가 보너스
+    for (const extra of def.extra_bonuses ?? []) {
+      out.push({ source: 'decor', id: p.uid, type: extra.type, value: extra.value, target: def.bonus_target });
+    }
   }
   for (const id of claimed_ids) {
     const reward = ALMANAC_REWARD_MAP[id];
@@ -210,4 +214,10 @@ export function DescribeBonus(type: BonusType, value: number, target: BonusTarge
   }
   const prefix = target === 'all' ? '' : `${BONUS_TARGET_LABEL[target]} `;
   return `${prefix}${BONUS_INFO[type].label} +${Math.round(value * 100)}%`;
+}
+
+/** 표시용: 데코의 보너스 전체 — 여러 개면 "속도 +5% · 가치 +10% · 희귀 +15%" */
+export function DescribeDecorBonus(def: DecorDef): string {
+  const list = [{ type: def.bonus_type, value: def.bonus_value }, ...(def.extra_bonuses ?? [])];
+  return list.map((b, i) => (i === 0 ? DescribeBonus(b.type, b.value, def.bonus_target) : DescribeBonus(b.type, b.value, 'all'))).join(' · ');
 }

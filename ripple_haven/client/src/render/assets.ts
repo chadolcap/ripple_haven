@@ -124,7 +124,7 @@ export function SpriteUrl(id: string): string {
   return info ? ASSET_BASE + info.file : UiIconUrl('unknown');
 }
 
-const HELPER_SPECIES: HelperSpecies[] = ['bear', 'rabbit', 'squirrel', 'fox', 'dog', 'penguin'];
+const HELPER_SPECIES: HelperSpecies[] = ['bear', 'rabbit', 'squirrel', 'fox', 'dog', 'penguin', 'hippo'];
 
 const images = new Map<string, HTMLImageElement>();
 const missing = new Set<string>();
@@ -227,6 +227,75 @@ function GetDrawBox(id: string, info: SpriteInfo, img: HTMLImageElement): Sprite
   }
   draw_box_cache.set(id, box);
   return box;
+}
+
+/** 스프라이트별 알파 채널 캐시 (선택 판정용 — 처음 물어볼 때 한 번만 읽는다) */
+const alpha_cache = new Map<string, { w: number; h: number; data: Uint8ClampedArray } | null>();
+
+function GetAlphaMap(id: string, img: HTMLImageElement): { w: number; h: number; data: Uint8ClampedArray } | null {
+  if (alpha_cache.has(id)) {
+    return alpha_cache.get(id) ?? null;
+  }
+  let map: { w: number; h: number; data: Uint8ClampedArray } | null = null;
+  try {
+    const cv = document.createElement('canvas');
+    cv.width = img.naturalWidth;
+    cv.height = img.naturalHeight;
+    const c2 = cv.getContext('2d', { willReadFrequently: true });
+    if (c2 && cv.width > 0 && cv.height > 0) {
+      c2.drawImage(img, 0, 0);
+      const rgba = c2.getImageData(0, 0, cv.width, cv.height).data;
+      const data = new Uint8ClampedArray(cv.width * cv.height);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = rgba[i * 4 + 3];
+      }
+      map = { w: cv.width, h: cv.height, data };
+    }
+  } catch {
+    map = null; // 읽을 수 없으면(보안 제한 등) 사각형 판정만 쓴다
+  }
+  alpha_cache.set(id, map);
+  return map;
+}
+
+/**
+ * DrawSprite(id, x, y, { flip }) 로 그린 그림에서 (px, py) 지점에 실제 그림(불투명 픽셀)이 있는지.
+ * 사각형 영역 안이지만 투명한 빈 곳은 false — 넓은 그림이 뒤쪽 아이템을 가려 선택을 빼앗지 않게 한다.
+ * slop: 가장자리 여유(표시 단위) — 가는 부분도 누르기 쉽게 주변 픽셀까지 본다
+ */
+export function IsSpriteOpaqueAt(id: string, x: number, y: number, flip: boolean, px: number, py: number, slop = 2): boolean {
+  const raw_info = sprite_map[id];
+  const img = raw_info ? images.get(ASSET_BASE + raw_info.file) : undefined;
+  if (!raw_info || !img) {
+    return false;
+  }
+  const info = GetDrawBox(id, raw_info, img);
+  const map = GetAlphaMap(id, img);
+  const mirrored = flip !== (info.facing === 'left');
+  // 화면 지점 → 그림 안 좌표(표시 단위). 뒤집어 그렸으면 가로를 되돌린다
+  const lx = mirrored ? info.ax - (px - x) : px - x + info.ax;
+  const ly = py - y + info.ay;
+  if (lx < -slop || ly < -slop || lx > info.w + slop || ly > info.h + slop) {
+    return false;
+  }
+  if (!map) {
+    return true;
+  }
+  const sx = map.w / info.w;
+  const sy = map.h / info.h;
+  const r = Math.max(1, Math.round(slop * sx));
+  const cx = Math.round(lx * sx);
+  const cy = Math.round(ly * sy);
+  for (let dy = -r; dy <= r; dy += r) {
+    for (let dx = -r; dx <= r; dx += r) {
+      const ix = cx + dx;
+      const iy = cy + dy;
+      if (ix >= 0 && iy >= 0 && ix < map.w && iy < map.h && map.data[iy * map.w + ix] > 40) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /** 스프라이트를 기준점(발 위치)이 (x, y) 에 오도록 그린다 */

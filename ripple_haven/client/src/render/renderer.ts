@@ -1,7 +1,7 @@
 import { GAME_CONFIG } from '../config/gameConfig';
 import { Camera, type Rect } from '../core/camera';
 import { IsoDepth, MoverSortKey, WorldToScreen, ScreenToWorld, type FootprintBox, type Vec2 } from '../core/iso';
-import type { ChopTreeDef, ShopType, SpotDef, SpotPhase, TilePos } from '../core/types';
+import type { ChopTreeDef, DecorDef, ShopType, SpotDef, SpotPhase, TilePos } from '../core/types';
 import {
   FindSpotAtTile,
   GetIslandBounds,
@@ -27,6 +27,8 @@ import {
   IsTilePlaceable,
   TileKey,
   type DecorEditState,
+  type DecorHandle,
+  type Rotation,
 } from '../game/decorSystem';
 import type { Game } from '../game/game';
 import { GetBagCount, GetShopItems } from '../game/inventorySystem';
@@ -38,7 +40,9 @@ import {
   FaceSpriteKey,
   FrameSpriteKey,
   GetDecorSprite,
+  GetImage,
   GetSpriteInfo,
+  IsSpriteOpaqueAt,
   GetSpriteTip,
   HelperIconUrl,
   ItemIconUrl,
@@ -100,6 +104,7 @@ export class Renderer {
   decor_edit: DecorEditState | null = null; // 꾸미기 모드 상태 (main 소유)
   hover_decor_uid: string | null = null; // 마우스를 올린 배치 꾸미기 (이름 말풍선)
   hover_station: ShopType | null = null; // 마우스를 올린 상점 (마커 강조)
+  hover_handle: DecorHandle | null = null; // 마우스를 올린 꾸미기 조작 아이콘
   /** 상점 이벤트 상태 조회 (main 이 EventScheduleService 로 연결 — 렌더러는 시계·일정을 모른다) */
   get_shop_status: ((shop: ShopType, now: number) => ShopEventStatus) | null = null;
 
@@ -116,6 +121,7 @@ export class Renderer {
   private marker_hits: { id: string; x: number; y: number; scale: number }[] = [];
   private frame_occupancy: Map<number, string> = new Map(); // 꾸미기 모드: 이번 프레임의 데코 점유
   private station_hits: { id: ShopType; x: number; y: number; scale: number }[] = [];
+  private handle_hits: { id: DecorHandle; x: number; y: number; r: number }[] = []; // 꾸미기 조작 아이콘 (화면 좌표)
   private station_cheer_until: Record<ShopType, number> = { fish: 0, general: 0 }; // 주인 기뻐하기 끝 시각(ms)
   private station_event: Record<ShopType, boolean> = { fish: false, general: false }; // 이번 프레임 이벤트 진행 여부
   private frame_now = 0;
@@ -135,6 +141,7 @@ export class Renderer {
   private sea_gradient: CanvasGradient | null = null;
   private sea_gradient_h = -1;
   private hint_paths = new Map<number, Path2D>(); // 꾸미기 모드 점선 격자 (타일별 모양은 변하지 않음)
+  private grid_paths = new Map<number, Path2D>(); // 꾸미기 아이템 배치·선택 중 타일 격자선 (모양이 변하지 않아 한 번만 만든다)
   private readonly high_z = (z: number) => z > 0;
   private readonly low_z = (z: number) => z <= 0;
 
@@ -352,12 +359,15 @@ export class Renderer {
   }
 
   /**
-   * 화면 좌표 → 배치된 데코 uid. 키 큰 데코도 그림 아무 곳이나 누르면 선택되도록
-   * 스프라이트 사각형으로 판정하고, 앞쪽(깊이가 큰) 데코를 우선한다.
+   * 화면 좌표 → 배치된 데코 uid. 키 큰 데코도 그림 아무 곳이나 누르면 선택되도록 스프라이트 사각형으로 판정한다.
+   * - 사각형에 걸린 데코가 하나뿐이면 그 데코 (그림 크기 우선)
+   * - 여러 개가 겹치면: ① 누른 칸이 footprint 에 속한 데코 (타일 우선)
+   *   ② 누른 지점에 실제 그림(불투명 픽셀)이 있는 데코 중 앞쪽 ③ 사각형만 걸린 데코 중 앞쪽
+   *   (예: 키 큰 텐트 바로 앞에 넓은 해먹이 있어도, 텐트를 누르면 텐트가 선택된다)
    */
   PickDecor(game: Game, vx: number, vy: number): string | null {
     const b = this.camera.ViewToBoard(vx, vy);
-    let best: { uid: string; depth: number } | null = null;
+    const hits: { uid: string; depth: number; sprite: string; flip: boolean; x: number; y: number; def: DecorDef; col: number; row: number; rotation: Rotation }[] = [];
     for (const placed of game.save.placed_decorations) {
       const def = DECOR_MAP[placed.decor_id];
       const sprite = def ? GetDecorSprite(def.id, placed.rotation) : null;
@@ -371,13 +381,24 @@ export class Renderer {
       const left = flip ? p.x - (info.w - info.ax) : p.x - info.ax;
       const top = p.y - info.ay;
       if (b.x >= left && b.x <= left + info.w && b.y >= top && b.y <= top + info.h) {
-        const depth = IsoDepth(c.x, c.y);
-        if (!best || depth > best.depth) {
-          best = { uid: placed.uid, depth };
-        }
+        hits.push({ uid: placed.uid, depth: IsoDepth(c.x, c.y), sprite: sprite.id, flip, x: p.x, y: p.y, def, col: placed.col, row: placed.row, rotation: placed.rotation });
       }
     }
-    return best?.uid ?? null;
+    if (hits.length <= 1) {
+      return hits[0]?.uid ?? null;
+    }
+    const Front = (list: typeof hits) => list.reduce<(typeof hits)[number] | null>((a, h) => (!a || h.depth > a.depth ? h : a), null);
+    // ① 타일 우선: 누른 칸을 차지한 데코
+    const tile = this.PickTile(vx, vy);
+    if (tile) {
+      const on_tile = hits.filter((h) => GetFootprintTiles(h.def, h.col, h.row, h.rotation).some((t) => t.col === tile.col && t.row === tile.row));
+      if (on_tile.length > 0) {
+        return Front(on_tile)!.uid;
+      }
+    }
+    // ② 실제 그림이 있는 데코 중 앞쪽 → ③ 사각형만 걸린 데코 중 앞쪽
+    const opaque = hits.filter((h) => IsSpriteOpaqueAt(h.sprite, h.x, h.y, h.flip, b.x, b.y));
+    return (Front(opaque) ?? Front(hits))!.uid;
   }
 
   /** 화면 좌표 → 상점 (마커 → 건물 칸 → 건물 그림 순서로 판정) */
@@ -429,6 +450,16 @@ export class Renderer {
       const left = def.flip ? p.x - (info.w - info.ax) : p.x - info.ax;
       if (b.x >= left && b.x <= left + info.w && b.y >= p.y - info.ay && b.y <= p.y - info.ay + info.h) {
         return def.id;
+      }
+    }
+    return null;
+  }
+
+  /** 화면 좌표 → 꾸미기 원 위의 조작 아이콘 (회전 / 이동 / 완료) */
+  PickDecorHandle(vx: number, vy: number): DecorHandle | null {
+    for (const h of this.handle_hits) {
+      if (Math.hypot(vx - h.x, vy - h.y) <= h.r + 3) {
+        return h.id;
       }
     }
     return null;
@@ -541,13 +572,17 @@ export class Renderer {
       this.station_hits.length = 0;
     }
     effects.Draw(ctx, cam);
+    this.handle_hits.length = 0;
+    if (edit) {
+      this.DrawDecorHandles(ctx, game, edit, t);
+    }
     this.DrawDecorTooltip(ctx, game);
   }
 
   /** 마우스를 올린 배치 꾸미기 위에 이름 말풍선 (화면 고정 크기, 마커·플로팅 텍스트보다 위) */
   private DrawDecorTooltip(ctx: CanvasRenderingContext2D, game: Game): void {
     const uid = this.hover_decor_uid;
-    if (!uid || this.decor_edit?.placing) {
+    if (!uid || this.decor_edit?.placing || (this.decor_edit?.active && uid === this.decor_edit.selected_uid)) { // 선택한 데코는 둘레의 원 버튼과 겹치지 않게 생략
       return; // 배치·이동 중에는 고스트가 우선
     }
     const placed = game.save.placed_decorations.find((p) => p.uid === uid);
@@ -675,8 +710,9 @@ export class Renderer {
     }
 
     // 윗면 (체크무늬로 타일 구분을 명확히)
+    // → 타일 테두리 완전 제거: 체크무늬 없이 한 가지 색(a)만 써서 바닥이 한 장으로 이어져 보이게 한다 (b 는 되돌릴 때 사용)
     const center = WorldToScreen(col + 0.5, row + 0.5, z);
-    DrawSprite(ctx, TileSpriteKey(key, (col + row) % 2 === 0 ? 'a' : 'b'), center.x, center.y);
+    DrawSprite(ctx, TileSpriteKey(key, 'a'), center.x, center.y);
   }
 
   /** 옆면: 실제 높이만큼의 면 모양으로 잘라(clip) 옆면 텍스처 PNG 를 그린다 */
@@ -695,9 +731,22 @@ export class Renderer {
       WorldToScreen(b.x, b.y, z_bottom),
       WorldToScreen(a.x, a.y, z_bottom),
     ];
+    // 이웃 옆면과의 이음매 제거: 자르는 범위를 윗변 방향으로 1px 씩 넓히고, 무늬를 앞뒤로 1px 밀어 한 번 더 그린다
+    // (옆면 무늬는 윗변 방향으로 같은 모양이 이어지므로 밀어 그려도 모양이 바뀌지 않는다)
+    const len = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+    const ux = (pts[1].x - pts[0].x) / len;
+    const uy = (pts[1].y - pts[0].y) / len;
+    const clip_pts = [
+      { x: pts[0].x - ux, y: pts[0].y - uy },
+      { x: pts[1].x + ux, y: pts[1].y + uy },
+      { x: pts[2].x + ux, y: pts[2].y + uy },
+      { x: pts[3].x - ux, y: pts[3].y - uy },
+    ];
     ctx.save();
-    PolygonPath(ctx, pts);
+    PolygonPath(ctx, clip_pts);
     ctx.clip();
+    DrawSprite(ctx, sprite_id, pts[0].x - ux, pts[0].y - uy);
+    DrawSprite(ctx, sprite_id, pts[0].x + ux, pts[0].y + uy);
     DrawSprite(ctx, sprite_id, pts[0].x, pts[0].y);
     ctx.restore();
     // 물에 닿는 부분의 하얀 거품선
@@ -784,7 +833,39 @@ export class Renderer {
       }
       ctx.stroke(path);
     };
+    // 꾸미기 아이템을 배치 중이거나 선택했을 때: 바닥 타일 경계를 실선 격자로 보여 준다 (평소에는 경계선 없음)
+    const Grid = (pos: TilePos) => {
+      const z = GetTileZ(pos.col, pos.row);
+      if (!z_filter(z)) {
+        return;
+      }
+      const key = TileKey(pos.col, pos.row);
+      let path = this.grid_paths.get(key);
+      if (!path) {
+        const pts = this.TileCorners(pos.col, pos.row, z);
+        path = new Path2D();
+        path.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < 4; i++) {
+          path.lineTo(pts[i].x, pts[i].y);
+        }
+        path.closePath();
+        this.grid_paths.set(key, path);
+      }
+      ctx.stroke(path);
+    };
     ctx.save();
+    if (this.decor_edit?.placing || this.decor_edit?.selected_uid) {
+      ctx.strokeStyle = 'rgba(60,95,30,0.32)';
+      ctx.lineWidth = 1;
+      ctx.lineJoin = 'round';
+      if (only) {
+        Grid(only);
+      } else {
+        for (const p of this.ground_tiles) {
+          Grid(p);
+        }
+      }
+    }
     ctx.strokeStyle = 'rgba(255,255,255,0.42)';
     ctx.lineWidth = 1;
     ctx.setLineDash(HINT_DASH);
@@ -846,6 +927,88 @@ export class Renderer {
       flip: sprite.flip,
       alpha: check.ok ? 0.75 + pulse * 0.15 : 0.45,
     });
+  }
+
+  /**
+   * 꾸미기 조작 원 (화면 좌표) — 배치 중인 고스트나 선택한 데코를 크게 둘러싼 원과,
+   * 그 원 위쪽의 회전(-60°) · 이동(-20°) · 완료(+20°) · 회수(+60°) 아이콘 (맨 위 = 0°)
+   * - 원 색: 배치 가능 초록 / 불가 빨강 / 선택(배치된 데코) 금색
+   * - 완료: 배치 중이면 확정(놓을 수 없으면 흐리게), 선택 중이면 선택 해제
+   */
+  private DrawDecorHandles(ctx: CanvasRenderingContext2D, game: Game, edit: DecorEditState, t: number): void {
+    const p = edit.placing;
+    const placed = !p && edit.selected_uid ? game.save.placed_decorations.find((d) => d.uid === edit.selected_uid) ?? null : null;
+    const target = p ?? placed;
+    const def = target ? DECOR_MAP[target.decor_id] : null;
+    if (!target || !def) {
+      return;
+    }
+    const ok = p ? CheckPlacement(game.save, p.decor_id, p.col, p.row, p.rotation, p.uid, this.frame_occupancy).ok : true;
+    const cam = this.camera;
+    const c = GetDecorCenter(def, target.col, target.row, target.rotation);
+    const base = WorldToScreen(c.x, c.y, GetStandZ(target.col, target.row));
+    const info = GetSpriteInfo(GetDecorSprite(def.id, target.rotation).id);
+    // 원 중심은 그림의 가운데, 반지름은 그림과 footprint 를 모두 감싸는 크기
+    const size = GetFootprintSize(def, target.rotation);
+    const foot_half = ((size.w + size.h) / 2) * 32 * 0.75;
+    const sprite_mid = info ? info.ay - info.h / 2 : 16;
+    const sprite_half = info ? Math.max(info.w, info.h) * 0.55 : 30;
+    const v = cam.BoardToView(base.x, base.y - sprite_mid * 0.6);
+    const radius = Math.min(130, Math.max(66, Math.max(sprite_half, foot_half) * cam.zoom * 0.8 + 8));
+    const color = !p ? '#ffb22e' : ok ? '#48c25a' : '#e0473c';
+
+    ctx.save();
+    // 원: 옅은 안쪽 채움 + 흰 테두리 위에 색 점선이 천천히 돈다
+    ctx.beginPath();
+    ctx.arc(v.x, v.y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.stroke();
+    ctx.setLineDash([10, 8]);
+    ctx.lineDashOffset = -t * 14;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const btn_r = 21;
+    // 원 맨 위를 0° 로 보고 -60° · -20° · +20° · +60° 에 회전 · 이동 · 완료 · 회수 (캔버스 각도는 맨 위가 -90°)
+    const TOP = -Math.PI / 2;
+    const STEP = (Math.PI / 180) * 40;
+    const handles: { id: DecorHandle; angle: number; icon: string; fill: string; enabled: boolean }[] = [
+      { id: 'rotate', angle: TOP - STEP * 1.5, icon: 'rotate', fill: '#ffffff', enabled: true },
+      { id: 'move', angle: TOP - STEP * 0.5, icon: 'move', fill: '#ffffff', enabled: true },
+      { id: 'confirm', angle: TOP + STEP * 0.5, icon: 'check', fill: p ? (ok ? '#7bd88a' : '#e8e2d8') : '#ffd77a', enabled: !p || ok },
+      { id: 'retrieve', angle: TOP + STEP * 1.5, icon: 'retrieve', fill: '#ffe9c7', enabled: true },
+    ];
+    for (const h of handles) {
+      const hx = v.x + Math.cos(h.angle) * radius;
+      const hy = v.y + Math.sin(h.angle) * radius;
+      const hovered = this.hover_handle === h.id;
+      const r = hovered ? btn_r + 2 : btn_r;
+      this.handle_hits.push({ id: h.id, x: hx, y: hy, r: btn_r });
+      ctx.globalAlpha = h.enabled ? 1 : 0.6;
+      // 그림자 → 버튼 원 → 색 테두리 → 아이콘
+      ctx.beginPath();
+      ctx.arc(hx, hy + 3, r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(40,40,30,0.25)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(hx, hy, r, 0, Math.PI * 2);
+      ctx.fillStyle = h.fill;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      const img = GetImage(UiIconUrl(h.icon));
+      if (img) {
+        const s = r * 1.15;
+        ctx.drawImage(img, hx - s / 2, hy - s / 2, s, s);
+      }
+    }
+    ctx.restore();
   }
 
   /** 호버 / 선택 스팟 타일 하이라이트 (z 조건에 맞는 타일만) */

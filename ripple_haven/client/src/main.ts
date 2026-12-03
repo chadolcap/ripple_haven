@@ -14,9 +14,9 @@ import { GetStationCenter, SHOP_TYPES, STATION_MAP } from './data/stations';
 import { DEFAULT_SHOP_EVENTS } from './data/shopEvents';
 import { UPGRADE_DEFS } from './data/upgrades';
 import { ALMANAC_REWARD_MAP } from './game/almanacSystem';
-import { DescribeBonus, GetFinalStats } from './game/bonusSystem';
+import { DescribeBonus, DescribeDecorBonus, GetFinalStats } from './game/bonusSystem';
 import { Caretaker } from './game/caretaker';
-import { FindDecorAt, GetDecorCenter, GetFootprintSize, IsDecorTile, type DecorEditState, type Rotation } from './game/decorSystem';
+import { FindDecorAt, GetDecorCenter, GetFootprintSize, IsDecorTile, type DecorEditState, type DecorHandle, type Rotation } from './game/decorSystem';
 import { Game, HELPER_NAME, type GameEvent } from './game/game';
 import { GetBagCount, GetShopItems } from './game/inventorySystem';
 import { GrantItem, RollLoot } from './game/lootSystem';
@@ -256,11 +256,19 @@ async function Boot(): Promise<void> {
 
   // ── 꾸미기 모드 ──
 
+  // 꾸미기 창을 거치지 않고 맵에서 배치된 아이템을 눌러 들어온 편집 — 선택이 끝나면(완료·회수·선택 해제) 꾸미기 모드를 닫는다
+  let decor_from_map = false;
+
   function SyncDecor(): void {
+    if (decor_from_map && decor_edit.active && !decor_edit.placing && !decor_edit.selected_uid) {
+      SetDecorMode(false);
+      return;
+    }
     hud.SetDecorState(decor_edit);
   }
 
   function SetDecorMode(on: boolean): void {
+    decor_from_map = false;
     decor_edit.active = on;
     decor_edit.placing = null;
     decor_edit.selected_uid = null;
@@ -337,7 +345,7 @@ async function Boot(): Promise<void> {
    * - 놓으면 그 자리에 확정. 놓을 수 없는 자리면 고스트가 남아 다시 옮기거나 취소할 수 있다
    * offset = 누른 지점 → footprint 중심 거리 (끌기 시작할 때 데코가 손가락 위치로 튀지 않도록)
    */
-  let decor_drag: { offset: Vec2; pick_uid: string | null; moving: boolean } | null = null;
+  let decor_drag: { offset: Vec2; pick_uid: string | null; moving: boolean; button?: boolean } | null = null; // button = 회전·완료 아이콘을 누른 채 (끌어도 아무것도 안 함)
 
   /** 연속 월드 좌표 w 가 고스트 footprint(약간의 여유 포함) 안인지 */
   function IsOnGhost(w: Vec2): boolean {
@@ -360,6 +368,19 @@ async function Boot(): Promise<void> {
     decor_drag = null;
     if (!decor_edit.active) {
       return false; // 일반 모드는 항상 카메라 팬
+    }
+    // 원 위의 조작 아이콘: 누르면 카메라가 움직이지 않게 잡는다 (떼면 탭으로 처리). 이동 아이콘은 끌어서 옮긴다
+    const handle = renderer.PickDecorHandle(vx, vy);
+    if (handle) {
+      const target = decor_edit.placing ?? game.save.placed_decorations.find((d) => d.uid === decor_edit.selected_uid) ?? null;
+      const hw = renderer.PickWorld(vx, vy);
+      if (handle === 'move' && target && hw) {
+        const c = FootprintCenter(target.decor_id, target.col, target.row, target.rotation);
+        decor_drag = { offset: { x: c.x - hw.x, y: c.y - hw.y }, pick_uid: decor_edit.placing ? null : decor_edit.selected_uid, moving: false };
+      } else {
+        decor_drag = { offset: { x: 0, y: 0 }, pick_uid: null, moving: false, button: true };
+      }
+      return true;
     }
     const w = renderer.PickWorld(vx, vy);
     if (!w) {
@@ -386,7 +407,7 @@ async function Boot(): Promise<void> {
 
   function HandleDecorDragMove(vx: number, vy: number): void {
     const d = decor_drag;
-    if (!d) {
+    if (!d || d.button) {
       return;
     }
     if (!d.moving) {
@@ -414,13 +435,55 @@ async function Boot(): Promise<void> {
     if (!d?.moving || !decor_edit.placing) {
       return;
     }
-    if (!cancelled) {
-      ConfirmPlacing(); // 놓을 수 없으면 이유 안내 후 고스트 유지
+    // 놓아도 바로 확정하지 않는다 — 원 위의 완료 아이콘(또는 Enter)으로 확정
+    if (cancelled) {
+      CancelDecor();
     }
     SyncDecor();
   }
 
+  /** 원 위의 조작 아이콘 탭 */
+  function HandleDecorHandle(handle: DecorHandle): void {
+    if (handle === 'rotate') {
+      RotateDecor();
+    } else if (handle === 'confirm') {
+      if (decor_edit.placing) {
+        ConfirmPlacing(); // 놓을 수 없으면 이유 안내 후 고스트 유지
+        if (!decor_edit.placing) {
+          decor_edit.selected_uid = null; // 확정하면 원을 닫는다
+          SyncDecor();
+        }
+      } else {
+        CancelDecor(); // 선택 해제
+      }
+    } else if (handle === 'retrieve') {
+      // 회수: 바로 꾸미기 보관함으로 (보관함에서 새로 꺼내 배치 중이면 배치 취소 = 보관함에 그대로)
+      const uid = decor_edit.placing ? decor_edit.placing.uid : decor_edit.selected_uid;
+      decor_edit.placing = null;
+      decor_edit.selected_uid = null;
+      if (uid) {
+        game.RetrieveDecor(uid);
+      }
+      SyncDecor();
+    } else if (!decor_edit.placing) {
+      // 이동: 선택한 데코를 들어 올린다 (이후 끌거나 놓을 칸을 탭)
+      const placed = game.save.placed_decorations.find((p) => p.uid === decor_edit.selected_uid);
+      if (placed) {
+        decor_edit.placing = { decor_id: placed.decor_id, uid: placed.uid, col: placed.col, row: placed.row, rotation: placed.rotation };
+        decor_edit.selected_uid = null;
+        SyncDecor();
+      }
+    } else {
+      hud.ShowToast('이동 아이콘을 끌거나, 놓을 칸을 탭하세요', 'info', { icon: UiIconUrl('move') });
+    }
+  }
+
   function HandleDecorTap(vx: number, vy: number): void {
+    const handle = renderer.PickDecorHandle(vx, vy);
+    if (handle) {
+      HandleDecorHandle(handle);
+      return;
+    }
     const w = renderer.PickWorld(vx, vy);
     if (!decor_edit.placing) {
       const picked = renderer.PickDecor(game, vx, vy);
@@ -434,13 +497,8 @@ async function Boot(): Promise<void> {
       return;
     }
     if (decor_edit.placing) {
-      // PC 는 호버로 고스트가 이미 따라와 있으므로 클릭 = 확정, 터치는 첫 탭 이동 → 같은 자리 재탭 확정
-      const anchor = GhostAnchor(w);
-      if (anchor && anchor.col === decor_edit.placing.col && anchor.row === decor_edit.placing.row) {
-        ConfirmPlacing();
-      } else {
-        MoveGhostTo(w);
-      }
+      // 탭한 칸으로 고스트를 옮긴다 (확정은 원 위의 완료 아이콘)
+      MoveGhostTo(w);
       return;
     }
     const hit = FindDecorAt(game.save, { col: Math.floor(w.x), row: Math.floor(w.y) });
@@ -534,6 +592,7 @@ async function Boot(): Promise<void> {
     const decor_uid = renderer.PickDecor(game, vx, vy) ?? (tile ? FindDecorAt(game.save, tile)?.uid ?? null : null);
     if (decor_uid) {
       SetDecorMode(true);
+      decor_from_map = true;
       decor_edit.selected_uid = decor_uid;
       SyncDecor();
       return;
@@ -552,15 +611,15 @@ async function Boot(): Promise<void> {
         return; // 끌기 중에는 고스트 위치를 끌기 처리만 정한다
       }
       if (decor_edit.active) {
-        // 꾸미기 모드: 배치 중이면 고스트가 커서를 따라온다
-        const w = decor_edit.placing ? renderer.PickWorld(vx, vy) : null;
-        if (w) {
-          MoveGhostTo(w);
-        }
-        const picked = decor_edit.placing ? null : renderer.PickDecor(game, vx, vy);
+        // 꾸미기 모드: 고스트는 커서를 따라오지 않는다 (원 위의 아이콘을 누르러 가면 원이 따라와 버리므로)
+        // 옮기기는 끌기 · 이동 아이콘 끌기 · 놓을 칸 탭
+        const handle = renderer.PickDecorHandle(vx, vy);
+        renderer.hover_handle = handle;
+        const picked = decor_edit.placing || handle ? null : renderer.PickDecor(game, vx, vy);
         const over_decor = picked || (renderer.hover_tile && FindDecorAt(game.save, renderer.hover_tile));
-        renderer.hover_decor_uid = picked; // 이름 말풍선
-        canvas.style.cursor = decor_edit.placing ? 'crosshair' : over_decor ? 'move' : 'grab';
+        renderer.hover_decor_uid = picked === decor_edit.selected_uid ? null : picked; // 이름 말풍선 (선택한 데코는 원과 겹치지 않게 생략)
+        const w = decor_edit.placing ? renderer.PickWorld(vx, vy) : null;
+        canvas.style.cursor = handle === 'move' ? 'grab' : handle ? 'pointer' : w && IsOnGhost(w) ? 'move' : decor_edit.placing ? 'crosshair' : over_decor ? 'move' : 'grab';
         return;
       }
       const over_marker = renderer.PickMarker(vx, vy) ?? renderer.PickChopTree(vx, vy);
@@ -572,6 +631,7 @@ async function Boot(): Promise<void> {
       canvas.style.cursor = over_spot || over_station || renderer.hover_decor_uid ? 'pointer' : 'grab';
     },
     OnHoverEnd: () => {
+      renderer.hover_handle = null;
       renderer.hover_tile = null;
       renderer.hover_decor_uid = null;
       renderer.hover_station = null;
@@ -763,7 +823,7 @@ async function Boot(): Promise<void> {
         if (ev.action === 'buy') {
           hud.ShowToast(`${def.name} 구매! 놓을 자리를 골라 주세요`, 'good', { icon: UiIconUrl('shop') });
         } else if (ev.action === 'place') {
-          hud.ShowToast(`${def.name} 배치 · ${DescribeBonus(def.bonus_type, def.bonus_value, def.bonus_target)}`, 'good', { icon: UiIconUrl(`bonus_${def.bonus_type}`) });
+          hud.ShowToast(`${def.name} 배치 · ${DescribeDecorBonus(def)}`, 'good', { icon: UiIconUrl(`bonus_${def.bonus_type}`) });
         } else if (ev.action === 'retrieve') {
           hud.ShowToast(`${def.name}을(를) 보관함으로 회수했어요`, 'info', { icon: UiIconUrl('retrieve') });
         } else if (ev.action === 'sell') {

@@ -25,7 +25,7 @@ const W = RARITY_WEIGHT;
 export const ITEM_DEFS: ItemDef[] = [
   // ── 어종 ──
   { id: 'minnow', name: '피라미', category: 'fish', spot_type: 'fishing', rarity: 'common', base_value: ITEM_VALUE.minnow, weight: W.common, icon: '🐟', icon_key: 'minnow', color: '#9fc7d8', description: '개울 어디서나 반짝이는 작은 물고기.' },
-  { id: 'crucian', name: '붕어', category: 'fish', spot_type: 'fishing', rarity: 'common', base_value: ITEM_VALUE.crucian, weight: W.common, icon: '🐟', icon_key: 'crucian', color: '#c9b27a', description: '해안 절벽 아래 물웅덩이를 천천히 노니는 동글동글한 붕어.' },
+  { id: 'crucian', name: '붕어', category: 'fish', spot_type: 'fishing', rarity: 'common', base_value: ITEM_VALUE.crucian, weight: W.common, icon: '🐟', icon_key: 'crucian', color: '#c9b27a', description: '나무 부두 아래를 천천히 노니는 동글동글한 붕어.' },
   { id: 'shrimp', name: '민물새우', category: 'fish', spot_type: 'fishing', rarity: 'common', base_value: ITEM_VALUE.shrimp, weight: W.common, icon: '🦐', icon_key: 'shrimp', color: '#f2a58e', description: '돌 틈에 숨어 사는 투명한 새우.' },
   { id: 'mackerel', name: '고등어', category: 'fish', spot_type: 'fishing', rarity: 'common', base_value: ITEM_VALUE.mackerel, weight: W.common, icon: '🐟', icon_key: 'mackerel', color: '#7fa6c9', description: '등에 파란 물결무늬가 있는 바다 물고기.' },
   { id: 'flatfish', name: '가자미', category: 'fish', spot_type: 'fishing', rarity: 'common', base_value: ITEM_VALUE.flatfish, weight: W.common, icon: '🐟', icon_key: 'flatfish', color: '#c7ae8c', description: '모래 바닥에 납작 엎드려 숨는 물고기.' },
@@ -34,7 +34,7 @@ export const ITEM_DEFS: ItemDef[] = [
   { id: 'salmon', name: '연어', category: 'fish', spot_type: 'fishing', rarity: 'rare', base_value: ITEM_VALUE.salmon, weight: W.rare, icon: '🐠', icon_key: 'salmon', color: '#f2a07a', description: '먼 바다에서 돌아온 힘센 연어.' },
   { id: 'pufferfish', name: '복어', category: 'fish', spot_type: 'fishing', rarity: 'rare', base_value: ITEM_VALUE.pufferfish, weight: W.rare, icon: '🐡', icon_key: 'pufferfish', color: '#f3d36b', description: '놀라면 동그랗게 부풀어 오른다.' },
   { id: 'squid', name: '한치', category: 'fish', spot_type: 'fishing', rarity: 'rare', base_value: ITEM_VALUE.squid, weight: W.rare, icon: '🦑', icon_key: 'squid', color: '#e7b9d9', description: '밤바다 불빛을 따라 모여드는 투명한 오징어.' },
-  { id: 'golden_carp', name: '황금잉어', category: 'fish', spot_type: 'fishing', rarity: 'epic', base_value: ITEM_VALUE.golden_carp, weight: W.epic, icon: '🐠', icon_key: 'golden_carp', color: '#f5c542', description: '해안 절벽의 전설로 전해지는 금빛 잉어.' },
+  { id: 'golden_carp', name: '황금잉어', category: 'fish', spot_type: 'fishing', rarity: 'epic', base_value: ITEM_VALUE.golden_carp, weight: W.epic, icon: '🐠', icon_key: 'golden_carp', color: '#f5c542', description: '나무 부두의 전설로 전해지는 금빛 잉어.' },
   { id: 'octopus', name: '꼬마문어', category: 'fish', spot_type: 'fishing', rarity: 'epic', base_value: ITEM_VALUE.octopus, weight: W.epic, icon: '🐙', icon_key: 'octopus', color: '#e38aa8', description: '부두 기둥에 매달려 노는 장난꾸러기.' },
   { id: 'whale_shark', name: '고래상어', category: 'fish', spot_type: 'fishing', rarity: 'legendary', base_value: ITEM_VALUE.whale_shark, weight: W.legendary, icon: '🦈', icon_key: 'whale_shark', color: '#7d9fc4', description: '아주 가끔 섬 근처를 지나가는 온순한 거인.' },
 

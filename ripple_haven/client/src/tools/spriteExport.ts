@@ -5,7 +5,6 @@ import { UI_ICON_EMOJI } from '../data/icons';
 import { ITEM_DEFS } from '../data/items';
 import { DOCK_Z, TILE_Z } from '../data/mapLayout';
 import { UPGRADE_DEFS } from '../data/upgrades';
-import { HELPER_NAME } from '../game/game';
 import { DECOR_DEFS } from '../data/decor';
 import { DecorSpriteId, SPRITE_MANIFEST_FILE, type SpriteInfo } from '../render/assets';
 import { DrawAnimal, DrawCaretaker, type AnimalAction } from '../render/characters';
@@ -19,6 +18,8 @@ import {
   DrawCampfireFlame,
   DrawDockTile,
   DrawFishStatue,
+  DrawMailbox,
+  DrawSandcastle,
   DrawFishTrap,
   DrawFlower,
   DrawFlowerBed,
@@ -105,8 +106,9 @@ const TERRAIN = {
 };
 
 for (const [name, st] of Object.entries(TERRAIN)) {
-  AddJob('tiles', `tile_${name}_a`, (ctx) => DrawDiamond(ctx, st.top, st.line));
-  AddJob('tiles', `tile_${name}_b`, (ctx) => DrawDiamond(ctx, st.top_alt, st.line));
+  // 타일 사이 경계선 제거: 테두리를 윗면과 같은 색으로 그려 이음매를 메운다 (st.line 은 예전 경계선 색, 되돌릴 때 사용)
+  AddJob('tiles', `tile_${name}_a`, (ctx) => DrawDiamond(ctx, st.top, st.top));
+  AddJob('tiles', `tile_${name}_b`, (ctx) => DrawDiamond(ctx, st.top_alt, st.top_alt));
   AddJob('tiles', `face_${name}_l`, (ctx) => DrawFaceTexture(ctx, HW, st.face_l, st.lip_l));
   AddJob('tiles', `face_${name}_r`, (ctx) => DrawFaceTexture(ctx, -HW, st.face_r, st.lip_r));
 }
@@ -169,11 +171,13 @@ const DECOR_DRAW: Record<string, (ctx: CanvasRenderingContext2D, back: boolean) 
   flower_bed: (ctx, back) => DrawFlowerBed(ctx, 0, 0, back),
   signpost: (ctx, back) => DrawSignpost(ctx, 0, 0, back),
   fish_trap: (ctx, back) => DrawFishTrap(ctx, 0, 0, back),
-  tent_mint: (ctx, back) => DrawTent(ctx, 0, 0, '#7fd6b8', back),
   // 맵 소품이던 파랑·주황·노랑 텐트를 꾸미기로 (실제 그림은 직접 만든 custom PNG — 이 코드 그림은 대체용)
   tent_blue: (ctx, back) => DrawTent(ctx, 0, 0, '#4a8fd8', back),
   tent_orange: (ctx, back) => DrawTent(ctx, 0, 0, '#f08a3c', back),
   tent_yellow: (ctx, back) => DrawTent(ctx, 0, 0, '#f5c542', back),
+  sandcastle: (ctx, back) => DrawSandcastle(ctx, 0, 0, back),
+  mailbox: (ctx, back) => DrawMailbox(ctx, 0, 0, back),
+  // 주인공 석상(fish_statue id 유지) — 실제 그림은 caretaker_idle 을 돌로 만든 custom PNG. 이 물고기 석상 코드 그림은 대체용
   fish_statue: (ctx, back) => DrawFishStatue(ctx, 0, 0, back),
   hammock: (ctx, back) => DrawHammock(ctx, 0, 0, back),
   // 맵 정리: 2×2 → 1×1 칸 — 같은 그림을 55% 로 줄여 한 칸에 맞춘다
@@ -208,7 +212,7 @@ AddJob('characters', 'caretaker_walk_1', (ctx) => DrawCaretaker(ctx, 0, 0, (3 * 
 AddJob('characters', 'caretaker_rod', (ctx) => DrawCaretaker(ctx, 0, 0, 0, { walking: false, facing: 1, tool: 'rod' }));
 AddJob('characters', 'caretaker_net', (ctx) => DrawCaretaker(ctx, 0, 0, 0, { walking: false, facing: 1, tool: 'net' }));
 
-const SPECIES: HelperSpecies[] = ['bear', 'rabbit', 'squirrel', 'fox', 'dog', 'penguin']; // penguin_* 그림은 custom 이라 덮어쓰지 않음 (아이콘만 생성)
+const SPECIES: HelperSpecies[] = ['bear', 'rabbit', 'squirrel', 'fox', 'dog', 'penguin', 'hippo']; // penguin_*·hippo_* 그림은 custom 이라 덮어쓰지 않음
 const ACTIONS: AnimalAction[] = ['idle', 'fish', 'inspect', 'cheer'];
 for (const species of SPECIES) {
   for (const action of ACTIONS) {
@@ -233,9 +237,7 @@ for (const [name, emoji] of Object.entries(UI_ICON_EMOJI)) {
 for (const def of UPGRADE_DEFS) {
   icon_jobs.push({ file: `icons/ui/upgrade_${def.id}.png`, emoji: def.icon });
 }
-for (const species of SPECIES) {
-  icon_jobs.push({ file: `icons/ui/helper_${species}.png`, emoji: HELPER_NAME[species].icon });
-}
+// 도우미 아이콘(icons/ui/helper_{species}.png)은 이모지가 아니라 각 도우미의 idle 그림(머리+상반신)으로 직접 만든 그림이라 생성하지 않는다
 
 // ── 내보내기 처리 ──
 

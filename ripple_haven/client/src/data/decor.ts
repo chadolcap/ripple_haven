@@ -1,4 +1,4 @@
-import { DECOR_BALANCE, DECOR_SELL_REFUND_RATIO } from '../config/balance';
+import { DECOR_BALANCE, DECOR_EXTRA_BALANCE, DECOR_SELL_REFUND_RATIO } from '../config/balance';
 import type { BonusTarget, BonusType, DecorDef } from '../core/types';
 
 /**
@@ -7,21 +7,26 @@ import type { BonusTarget, BonusType, DecorDef } from '../core/types';
  * - cost·bonus_value 숫자는 config/balance.ts 의 DECOR_BALANCE
  * - bonus_*   : 배치된 동안 적용되는 패시브 보너스. 같은 종류는 합산되고 GAME_CONFIG.bonus 상한까지만 적용
  * - 그림      : public/assets/props/decor_{id}.png (원본 그림 = render/props.ts)
- * ※ 이전 버전의 lantern / flower_bed / fish_statue / bench / tent_mint id 는 그대로 유지한다
+ * ※ 이전 버전의 lantern / flower_bed / fish_statue / bench id 는 그대로 유지한다 (fish_statue = 주인공 석상, 세이브 호환)
+ * ※ tent_mint 는 꾸미기 정리(2026-12-03)로 빠졌다 — 갖고 있던 세이브는 balance.ts 의 REMOVED_DECOR_REFUND 만큼 환불
  */
 export const DECOR_DEFS: DecorDef[] = [
-  { id: 'bench', name: '통나무 벤치', desc: '쉬어 가는 손님들이 늘어 값을 후하게 쳐 줘요.', cost: DECOR_BALANCE.bench.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.bench.bonus_value, bonus_target: 'all' },
-  { id: 'lantern', name: '캠핑 랜턴', desc: '밤에도 환해서 작업이 빨라져요.', cost: DECOR_BALANCE.lantern.cost, footprint: { w: 1, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.lantern.bonus_value, bonus_target: 'all' },
-  { id: 'flower_bed', name: '꽃 화단', desc: '벌레와 나비가 모여들어 희귀 채집물이 늘어요.', cost: DECOR_BALANCE.flower_bed.cost, footprint: { w: 1, h: 1 }, bonus_type: 'luck', bonus_value: DECOR_BALANCE.flower_bed.bonus_value, bonus_target: 'gathering' },
-  { id: 'signpost', name: '안내 표지판', desc: '길을 헤매지 않아 채집이 빨라져요.', cost: DECOR_BALANCE.signpost.cost, footprint: { w: 2, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.signpost.bonus_value, bonus_target: 'gathering' },
-  { id: 'fish_trap', name: '대나무 통발', desc: '물고기가 저절로 모여 낚시가 빨라져요.', cost: DECOR_BALANCE.fish_trap.cost, footprint: { w: 2, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.fish_trap.bonus_value, bonus_target: 'fishing' },
-  { id: 'tent_yellow', name: '노랑 텐트', desc: '햇살 같은 텐트에서 쉬면 채집물을 더 비싸게 팔아요.', cost: DECOR_BALANCE.tent_yellow.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.tent_yellow.bonus_value, bonus_target: 'gathering' },
-  { id: 'tent_blue', name: '파랑 텐트', desc: '바닷가에서 푹 자고 나면 낚시가 빨라져요.', cost: DECOR_BALANCE.tent_blue.cost, footprint: { w: 1, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.tent_blue.bonus_value, bonus_target: 'fishing' },
-  { id: 'tent_mint', name: '민트 텐트', desc: '푹 쉬고 나면 흥정 솜씨가 좋아져요.', cost: DECOR_BALANCE.tent_mint.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.tent_mint.bonus_value, bonus_target: 'all' },
-  { id: 'tent_orange', name: '주황 텐트', desc: '모닥불처럼 따뜻한 텐트가 행운을 불러요.', cost: DECOR_BALANCE.tent_orange.cost, footprint: { w: 1, h: 1 }, bonus_type: 'luck', bonus_value: DECOR_BALANCE.tent_orange.bonus_value, bonus_target: 'all' },
-  { id: 'fish_statue', name: '물고기 석상', desc: '행운을 부르는 석상. 모든 희귀 확률이 올라요.', cost: DECOR_BALANCE.fish_statue.cost, footprint: { w: 1, h: 1 }, bonus_type: 'luck', bonus_value: DECOR_BALANCE.fish_statue.bonus_value, bonus_target: 'all' },
-  { id: 'hammock', name: '나무 그늘 해먹', desc: '도우미들이 쉬어 가며 자리를 비운 동안 더 오래 일해요.', cost: DECOR_BALANCE.hammock.cost, footprint: { w: 2, h: 1 }, bonus_type: 'offline', bonus_value: DECOR_BALANCE.hammock.bonus_value, bonus_target: 'all' },
-  { id: 'bait_booth', name: '미끼 부스', desc: '좋은 미끼로 희귀 어종이 훨씬 잘 물어요.', cost: DECOR_BALANCE.bait_booth.cost, footprint: { w: 1, h: 1 }, bonus_type: 'luck', bonus_value: DECOR_BALANCE.bait_booth.bonus_value, bonus_target: 'fishing' },
+  // 채집·낚시 — 속도(텐트) < 가치 < 희귀
+  { id: 'tent_blue', name: '파랑 텐트', desc: '시원한 텐트에서 쉬고 나면 채집 손이 빨라져요.', cost: DECOR_BALANCE.tent_blue.cost, footprint: { w: 1, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.tent_blue.bonus_value, bonus_target: 'gathering' },
+  { id: 'tent_orange', name: '주황 텐트', desc: '모닥불처럼 따뜻한 텐트에서 쉬면 낚시가 빨라져요.', cost: DECOR_BALANCE.tent_orange.cost, footprint: { w: 1, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.tent_orange.bonus_value, bonus_target: 'fishing' },
+  { id: 'flower_bed', name: '꽃 화단', desc: '꽃을 가꾸는 솜씨가 늘어 채집물이 더 비싸게 팔려요.', cost: DECOR_BALANCE.flower_bed.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.flower_bed.bonus_value, bonus_target: 'gathering' },
+  { id: 'fish_trap', name: '대나무 통발', desc: '통발로 싱싱하게 보관해 물고기를 더 비싸게 팔아요.', cost: DECOR_BALANCE.fish_trap.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.fish_trap.bonus_value, bonus_target: 'fishing' },
+  { id: 'signpost', name: '안내 표지판', desc: '숨은 길을 알려 줘 희귀한 채집물을 더 자주 찾아요.', cost: DECOR_BALANCE.signpost.cost, footprint: { w: 1, h: 1 }, bonus_type: 'luck', bonus_value: DECOR_BALANCE.signpost.bonus_value, bonus_target: 'gathering' },
+  { id: 'sandcastle', name: '모래성', desc: '바닷속 친구들이 구경 와서 희귀 어종이 더 잘 물어요.', cost: DECOR_BALANCE.sandcastle.cost, footprint: { w: 1, h: 1 }, bonus_type: 'luck', bonus_value: DECOR_BALANCE.sandcastle.bonus_value, bonus_target: 'fishing' },
+  // 벌목 — 벌목장(2,000 G)을 연 뒤의 목표
+  { id: 'tent_yellow', name: '노랑 텐트', desc: '햇살 같은 텐트에서 푹 쉬면 도끼질이 빨라져요.', cost: DECOR_BALANCE.tent_yellow.cost, footprint: { w: 1, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.tent_yellow.bonus_value, bonus_target: 'chopping' },
+  { id: 'bench', name: '통나무 벤치', desc: '나무꾼이 쉬어 가며 좋은 목재만 골라 와요.', cost: DECOR_BALANCE.bench.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.bench.bonus_value, bonus_target: 'chopping' },
+  { id: 'mailbox', name: '우체통', desc: '숲속 소식이 모여들어 귀한 목재를 더 자주 찾아요.', cost: DECOR_BALANCE.mailbox.cost, footprint: { w: 1, h: 1 }, bonus_type: 'luck', bonus_value: DECOR_BALANCE.mailbox.bonus_value, bonus_target: 'chopping' },
+  // 전체 대상
+  { id: 'lantern', name: '캠핑 랜턴', desc: '밤에도 환해서 모든 작업이 빨라져요.', cost: DECOR_BALANCE.lantern.cost, footprint: { w: 1, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.lantern.bonus_value, bonus_target: 'all' },
+  { id: 'hammock', name: '나무 그늘 해먹', desc: '푹 쉬고 나면 흥정 솜씨가 좋아져 무엇이든 비싸게 팔아요.', cost: DECOR_BALANCE.hammock.cost, footprint: { w: 2, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.hammock.bonus_value, bonus_target: 'all' },
+  { id: 'bait_booth', name: '미끼 부스', desc: '좋은 미끼와 도구로 모든 희귀 확률이 올라요.', cost: DECOR_BALANCE.bait_booth.cost, footprint: { w: 1, h: 1 }, bonus_type: 'luck', bonus_value: DECOR_BALANCE.bait_booth.bonus_value, bonus_target: 'all' },
+  { id: 'fish_statue', name: '주인공 석상', desc: '섬을 가꾼 주인공을 기리는 석상. 속도·가치·희귀가 모두 올라요.', cost: DECOR_BALANCE.fish_statue.cost, footprint: { w: 1, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.fish_statue.bonus_value, bonus_target: 'all', extra_bonuses: [{ type: 'value', value: DECOR_EXTRA_BALANCE.fish_statue.value! }, { type: 'luck', value: DECOR_EXTRA_BALANCE.fish_statue.luck! }] },
 ];
 
 export const DECOR_MAP: Record<string, DecorDef> = Object.fromEntries(DECOR_DEFS.map((def) => [def.id, def]));

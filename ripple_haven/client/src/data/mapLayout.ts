@@ -21,8 +21,8 @@ export const MAP_ROWS: string[] = [
   '~-..gggggggggg-~', // 9  (나무 부두 (14,9)~(15,9) → 아래 해안 (11,12)~(12,12) 로 옮김)
   '~--...gggggggg-~', // 10
   '~~--....ggggg-~~', // 11
-  '~~~--......dd~~~', // 12 (나무 부두: 모래 (10,12) 에서 바다 쪽으로 2칸)
-  '~~~~~------~~~~~', // 13
+  '~~~--.......d~~~', // 12 (나무 부두: 모래 (10,12) 에서 바다 쪽으로 2칸 → (12,12)~(12,13) 세로로 옮김, (11,12) 는 모래로)
+  '~~~~~------~d~~~', // 13 (나무 부두 끝 (12,13))
   '~~~~~~~~~~~~~~~~', // 14
   '~~~~~~~~~~~~~~~~', // 15
 ];
@@ -60,11 +60,8 @@ export interface PropDef {
 
 /** 정적 소품 배치 (2주차 꾸미기 시스템과는 별개인 기본 지형 장식) */
 export const MAP_PROPS: PropDef[] = [
-  // 고지대 (맵 정리: 호수와 함께 폭포 제거 / (2,2) 소나무는 해안 절벽 낚시 모습을 가려서 제거, (4,1) 소나무는 오른쪽 숲으로)
-  { sprite: 'mushroom_red', col: 5, row: 2 },
-  { sprite: 'flower_yellow', col: 4, row: 2 },
-  { sprite: 'rock', col: 5, row: 3, scale: 0.7 },
-  { sprite: 'flower_pink', col: 2, row: 3 },
+  // 2026-12-03 바닥 장식 정리: 꽃·장식 버섯·작은 수풀·바위·조개·불가사리·그루터기·양동이 모두 제거
+  //   (꾸미기로 채울 공간을 비운다). 남긴 것: 해안 소나무 · 모닥불 · 스팟 모습(꽃 덤불 · 주황 버섯) + 아래 바위 해안 소품 3개
 
   // 침엽수 숲: 해안선 소나무 7그루 (풍경 — 벌목은 안쪽 줄 「벌목장」 나무 2그루에서, data/spots.ts)
   { sprite: 'pine_dark', col: 6, row: 1, scale: 1.05, blocks_decor: true },
@@ -76,30 +73,15 @@ export const MAP_PROPS: PropDef[] = [
   { sprite: 'pine_light', col: 15, row: 4, scale: 0.95, blocks_decor: true },
   // 침엽수 숲 채집 스팟 (꾸미기 공간 정리: 가운데 (10,3) → 오른쪽 숲 가장자리 (14,6))
   { sprite: 'mushroom_orange', col: 14, row: 6, scale: 1.1 },
-  { sprite: 'bush', col: 6, row: 3, scale: 0.8 },
 
   // 캠프장 (맵 정리: 처음부터 있던 텐트 3개 제거 — 그 자리는 꾸미기로 채운다)
-  { sprite: 'campfire', col: 8, row: 6, blocks_decor: true }, // 캠프장 랜드마크 — 고정 (그루터기·양동이는 비켜나는 장식)
-  { sprite: 'stump', col: 7, row: 6 },
-  { sprite: 'bucket', col: 5, row: 7 },
+  { sprite: 'campfire', col: 8, row: 6, blocks_decor: true }, // 캠프장 랜드마크 — 고정
 
-  // 꽃 덤불 스팟 (꾸미기 공간 정리: 가운데 (9,8) → 남동쪽 해안 가장자리 (12,11) → 동쪽 해안 (14,8)). 주변 꽃은 비켜나는 장식으로 남김
+  // 꽃 덤불 스팟 (꾸미기 공간 정리: 가운데 (9,8) → 남동쪽 해안 가장자리 (12,11) → 동쪽 해안 (14,8))
   { sprite: 'bush_flower', col: 14, row: 8 },
-  { sprite: 'flower_pink', col: 10, row: 9 },
-  { sprite: 'flower_purple', col: 12, row: 9 },
-  { sprite: 'flower_yellow', col: 6, row: 8 },
-  { sprite: 'flower_red', col: 13, row: 7 },
-  { sprite: 'flower_pink', col: 5, row: 9 },
-  { sprite: 'flower_yellow', col: 10, row: 10 },
-  { sprite: 'bush', col: 13, row: 9, scale: 0.75 },
 
-  // 바위 해안 / 모래사장
-  { sprite: 'rock', col: 2, row: 8, scale: 1.2 },
-  { sprite: 'rock', col: 1, row: 10, scale: 1.0 },
-  { sprite: 'rock', col: 3, row: 10, scale: 0.6 },
-  { sprite: 'rock', col: 2, row: 5, scale: 0.8 }, // (2,4) 작은 바위는 맵 정리 때 개울 어귀(현 해안 절벽) 스팟 자리로 치움
-  { sprite: 'shell_pink', col: 2, row: 9 },
+  // 바위 해안 / 모래사장 (2026-12-03 정리 후 다시 배치 — 바위 해안 스팟 (2,9) 둘레 표시)
+  { sprite: 'rock', col: 1, row: 9 },
+  { sprite: 'starfish', col: 2, row: 9 },
   { sprite: 'shell_pink', col: 4, row: 11 },
-  { sprite: 'shell_peach', col: 6, row: 11 },
-  { sprite: 'starfish', col: 7, row: 12 },
 ];

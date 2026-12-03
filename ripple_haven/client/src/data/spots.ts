@@ -25,11 +25,11 @@ const SPOT_PLACEMENTS: SpotPlacement[] = [
     bobber_offset: { col: -0.8, row: -0.45 },
     helper: 'penguin', // 알바: 곰 → 펭귄
   },
-  { id: 'dock', name: '나무 부두', tile: { col: 12, row: 13 }, stand_tile: { col: 12, row: 12 }, helper: 'rabbit' }, // (15,9) → 남쪽 해안 (12,12)
+  { id: 'dock', name: '나무 부두', tile: { col: 12, row: 14 }, stand_tile: { col: 12, row: 13 }, helper: 'rabbit' }, // (15,9) → 남쪽 해안 (12,12) → 부두를 (12,12)~(12,13) 으로 옮겨 부두 끝 (12,13) 에서 (12,14) 바다로
   { id: 'beach', name: '모래 해변', tile: { col: 5, row: 13 }, stand_tile: { col: 5, row: 12 }, helper: 'fox' },
   // 꾸미기 공간 정리: 스팟은 섬 가장자리로 모으고 가운데는 꾸미기 광장으로 비운다
   { id: 'flower_bush', name: '꽃 덤불', tile: { col: 14, row: 8 }, stand_tile: { col: 13, row: 8 }, helper: 'squirrel' }, // (9,8) → 남동쪽 해안 (12,11) → 동쪽 해안 (14,8)
-  { id: 'rocky_shore', name: '바위 해안', tile: { col: 2, row: 9 }, stand_tile: { col: 3, row: 9 }, helper: 'rabbit' },
+  { id: 'rocky_shore', name: '바위 해안', tile: { col: 2, row: 9 }, stand_tile: { col: 3, row: 9 }, helper: 'hippo' }, // 알바: 토끼 → 하마
   { id: 'pine_forest', name: '침엽수 숲', tile: { col: 14, row: 6 }, stand_tile: { col: 13, row: 6 }, helper: 'dog' }, // (10,3) → 오른쪽 숲 가장자리
   // 벌목장: 해안선 소나무 숲 안쪽의 나무 한 그루 (13,3) 를 베고 다시 자라게 한다 (예전 「벌목 터」·소나무 1~7 세이브는 id 'lumber' 로 이어짐)
   // 서는 칸 (13,4) 는 나무 앞쪽(화면 왼쪽 아래)이라 캐릭터가 가려지지 않는다. 나무는 섬 안쪽(왼쪽)으로 쓰러진다

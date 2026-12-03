@@ -237,7 +237,7 @@ T('v7 데이터 검증: 상점 기록·알림 날짜가 이상하면 바로잡�
 T('오프라인: 수확은 받을 때 가방으로, 골드는 넘친 판매만 (자동 판매 없음, 두 번 받지 않음)', () => {
   const save = NewSave();
   save.upgrades.auto = 1;
-  save.spots.pond.auto = true;
+  save.spots.dock.auto = true; // 처음부터 열린 낚시터
   save.last_saved_at = NOW;
   const later = NOW + 3600 * 1000;
   const res = ComputeOfflineProgress(save, later);
@@ -320,11 +320,15 @@ T('잠시 있던 소나무 스팟(lumber_2~7)을 연 세이브는 벌목장이 �
 
 // ── 꾸미기 공간 정리 ──
 
-T('작은 장식(꽃·그루터기 등)은 꾸미기를 막지 않고, 모닥불은 막는다', () => {
+T('바닥 장식(꽃·버섯·수풀 등)은 제거되어 그 칸에 꾸미기를 놓을 수 있고, 모닥불은 막는다', () => {
   const save = NewSave();
-  Expect(MAP_PROPS.some((p) => p.sprite === 'flower_yellow' && p.col === 6 && p.row === 8), '(6,8) 에 꽃 장식');
-  Expect(CheckPlacement(save, 'lantern', 6, 8, 0).ok, '꽃 칸에 꾸미기 가능');
-  Expect(CheckPlacement(save, 'lantern', 7, 6, 0).ok, '그루터기 칸에 꾸미기 가능');
+  // 2026-12-03 바닥 장식 정리 — 남은 소품은 소나무 · 모닥불 · 스팟 모습(꽃 덤불 · 주황 버섯)뿐
+  // (바위 해안에는 바위 (1,9) · 불가사리 (2,9) · 조개 (4,11) 만 다시 배치)
+  const removed = /^(flower_|mushroom_red|bush$|stump|bucket)/;
+  Expect(!MAP_PROPS.some((p) => removed.test(p.sprite)), '꽃·버섯·수풀·그루터기·양동이 없음');
+  Expect(MAP_PROPS.filter((p) => /^(rock|shell_|starfish)/.test(p.sprite)).length === 3, '바위 해안 소품 3개');
+  Expect(CheckPlacement(save, 'lantern', 6, 8, 0).ok, '예전 꽃 칸 (6,8) 에 꾸미기 가능');
+  Expect(CheckPlacement(save, 'lantern', 7, 6, 0).ok, '예전 그루터기 칸 (7,6) 에 꾸미기 가능');
   Expect(!CheckPlacement(save, 'lantern', 8, 6, 0).ok, '모닥불 칸은 불가');
 });
 

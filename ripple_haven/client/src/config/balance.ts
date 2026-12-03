@@ -17,14 +17,14 @@ export interface SpotBalance {
 }
 
 /**
- * 처음에는 해안 절벽(pond)·꽃 덤불 2곳만 열고, 해금 비용을 단계적으로 올려 「새 스팟 = 새 도감 아이템」 목표를 만든다.
+ * 처음에는 나무 부두(dock)·꽃 덤불 2곳만 열고, 해금 비용을 단계적으로 올려 「새 스팟 = 새 도감 아이템」 목표를 만든다.
  * 늦게 열리는 스팟일수록 오래 걸리지만 희귀 이상 비중이 높아 1회 가치가 크다.
  */
 export const SPOT_BALANCE: Record<string, SpotBalance> = {
-  pond: { duration: 8, unlock_cost: 0 },
+  pond: { duration: 14, unlock_cost: 600 }, // 해안 절벽 — 시작 낚시터를 나무 부두로 바꾸며 부두와 역할 교환 (꽃 덤불과 가까운 곳에서 시작)
   flower_bush: { duration: 6, unlock_cost: 0 },
   rocky_shore: { duration: 11, unlock_cost: 150 },
-  dock: { duration: 14, unlock_cost: 600 },
+  dock: { duration: 8, unlock_cost: 0 }, // 나무 부두 — 시작 낚시터 (구 해안 절벽 역할)
   lumber: { duration: 16, unlock_cost: 2000 }, // 벌목 터 — 부두와 침엽수 숲 사이의 중반 목표
   pine_forest: { duration: 18, unlock_cost: 5000 },
   beach: { duration: 24, unlock_cost: 20000 },
@@ -184,20 +184,38 @@ export const LOOT_POOLS: Record<string, LootEntry[]> = {
 
 // ── 꾸미기 ──
 
-/** 데코 구매가와 패시브 보너스 값 (보너스 종류·대상은 data/decor.ts) */
+/**
+ * 데코 구매가와 패시브 보너스 값 (보너스 종류·대상은 data/decor.ts)
+ * - 가격은 「살 수 있게 되는 진행 시점」에 맞춘다: 채집·낚시(처음부터) → 벌목(벌목장 해금 2,000 G 이후) → 전체 대상
+ * - 같은 대상 안에서는 속도 < 가치 < 희귀 순으로 비싸다 (희귀는 도감 완성 = 장기 목표를 앞당기는 값)
+ */
 export const DECOR_BALANCE: Record<string, { cost: number; bonus_value: number }> = {
-  bench: { cost: 150, bonus_value: 0.04 }, // 2칸 → 1칸으로 줄이면서 200 → 150
-  lantern: { cost: 450, bonus_value: 0.03 },
-  flower_bed: { cost: 700, bonus_value: 0.08 },
-  signpost: { cost: 1000, bonus_value: 0.05 },
-  fish_trap: { cost: 1600, bonus_value: 0.06 },
-  tent_yellow: { cost: 1800, bonus_value: 0.06 },
-  tent_blue: { cost: 2000, bonus_value: 0.05 },
-  tent_mint: { cost: 2500, bonus_value: 0.07 },
-  tent_orange: { cost: 3000, bonus_value: 0.04 },
-  fish_statue: { cost: 6000, bonus_value: 0.06 },
-  hammock: { cost: 12000, bonus_value: 2 }, // 오프라인 상한 +2시간
-  bait_booth: { cost: 25000, bonus_value: 0.15 },
+  // 채집·낚시 (초반 ~ 30분)
+  tent_blue: { cost: 150, bonus_value: 0.05 }, // 채집 속도
+  tent_orange: { cost: 300, bonus_value: 0.05 }, // 낚시 속도
+  flower_bed: { cost: 600, bonus_value: 0.08 }, // 채집 가치
+  fish_trap: { cost: 900, bonus_value: 0.08 }, // 낚시 가치
+  signpost: { cost: 1400, bonus_value: 0.12 }, // 채집 희귀
+  sandcastle: { cost: 1800, bonus_value: 0.12 }, // 낚시 희귀
+  // 벌목 (벌목장 해금 뒤 ~ 1.5시간)
+  tent_yellow: { cost: 3000, bonus_value: 0.06 }, // 벌목 속도
+  bench: { cost: 4500, bonus_value: 0.1 }, // 벌목 가치
+  mailbox: { cost: 7000, bonus_value: 0.15 }, // 벌목 희귀
+  // 전체 대상 (중반 ~ 후반)
+  lantern: { cost: 2500, bonus_value: 0.04 }, // 전체 속도
+  hammock: { cost: 10000, bonus_value: 0.08 }, // 전체 가치
+  bait_booth: { cost: 18000, bonus_value: 0.12 }, // 전체 희귀
+  fish_statue: { cost: 60000, bonus_value: 0.05 }, // 주인공 석상 — 전체 속도 (가치·희귀는 아래 DECOR_EXTRA_BALANCE)
+};
+
+/** 보너스가 여러 개인 데코의 추가 보너스 값 */
+export const DECOR_EXTRA_BALANCE: Record<string, { value?: number; luck?: number; speed?: number }> = {
+  fish_statue: { value: 0.1, luck: 0.15 },
+};
+
+/** 꾸미기 목록에서 빠진 데코 — 갖고 있던 세이브는 불러올 때 이 금액을 개당 돌려준다 */
+export const REMOVED_DECOR_REFUND: Record<string, number> = {
+  tent_mint: 2500, // 꾸미기 정리 (2026-12-03) — 마지막 구매가
 };
 
 /** 보관함에서 판매할 때 돌려받는 비율 (회수는 무료) */

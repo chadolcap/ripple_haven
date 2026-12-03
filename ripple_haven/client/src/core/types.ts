@@ -7,7 +7,7 @@
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type ItemCategory = 'fish' | 'gather' | 'wood'; // wood = 벌목으로 얻는 목재 (잡화점에서 판매)
 export type SpotKind = 'fishing' | 'gathering' | 'chopping'; // chopping = 벌목 (나무 베기)
-export type HelperSpecies = 'bear' | 'rabbit' | 'squirrel' | 'fox' | 'dog' | 'penguin';
+export type HelperSpecies = 'bear' | 'rabbit' | 'squirrel' | 'fox' | 'dog' | 'penguin' | 'hippo';
 export type UpgradeId = 'tool' | 'value' | 'auto' | 'rest' | 'bag';
 
 /**
@@ -91,6 +91,7 @@ export interface DecorDef {
   bonus_type: BonusType;
   bonus_value: number; // 예: 0.05 = 5%
   bonus_target: BonusTarget;
+  extra_bonuses?: { type: BonusType; value: number }[]; // 보너스가 여러 개인 데코(주인공 석상)의 추가 보너스 — 대상은 bonus_target 과 같다
 }
 
 /** 맵에 배치된 데코. (col,row) = footprint 의 가장 위쪽(최소 col,row) 타일 */

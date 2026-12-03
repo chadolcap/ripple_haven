@@ -8,7 +8,7 @@ import { BackupFileName, ExportBackupText, ParseBackupText, type BackupPreview }
 import { GetOfflineCapHours } from '../game/offline';
 import { GetAutoBackupInfo, ReadCorruptOriginal } from '../game/save';
 import { ALMANAC_MILESTONES, ALMANAC_SETS } from '../data/almanac';
-import { BONUS_INFO, DECOR_DEFS, DECOR_MAP, DECOR_SELL_REFUND } from '../data/decor';
+import { BONUS_INFO, DECOR_DEFS, DECOR_SELL_REFUND } from '../data/decor';
 import { ITEM_DEFS, ITEM_MAP, RARITY_INFO } from '../data/items';
 import { ITEM_CATEGORY_LABEL, SPOT_DEFS, SPOT_KIND_INFO, SPOT_MAP } from '../data/spots';
 import { UPGRADE_DEFS } from '../data/upgrades';
@@ -26,7 +26,7 @@ import {
   MarkSeen,
 } from '../game/almanacSystem';
 import { GetDropChances } from '../game/lootSystem';
-import { DescribeBonus, GetBonusBreakdown, GetBonuses, GetFinalStats, GetSpotLuck, GetSpotValueMul, SumBonuses } from '../game/bonusSystem';
+import { DescribeBonus, DescribeDecorBonus, GetBonusBreakdown, GetBonuses, GetFinalStats, GetSpotLuck, GetSpotValueMul, SumBonuses } from '../game/bonusSystem';
 import { GetFootprintSize, type DecorEditState } from '../game/decorSystem';
 import { HELPER_NAME, type Game } from '../game/game';
 import { DecorSpriteId, HelperIconUrl, ItemIconUrl, SpriteUrl, UiIconUrl, UpgradeIconUrl } from '../render/assets';
@@ -1335,61 +1335,38 @@ export class Hud {
       this.el_decor.classList.add('hidden');
       return;
     }
-    this.el_decor.classList.remove('hidden');
     const save = this.game.save;
     const placing = state.placing;
     const selected = state.selected_uid ? save.placed_decorations.find((p) => p.uid === state.selected_uid) ?? null : null;
+    // 맵에서 아이템을 배치·이동·선택하는 동안에는 꾸미기 창을 숨겨 맵을 가리지 않는다 (조작은 아이템 둘레의 원 위 버튼으로)
+    if (placing || selected) {
+      this.el_decor.classList.add('hidden');
+      this.decor_key = '';
+      return;
+    }
+    this.el_decor.classList.remove('hidden');
     const key = [
       DECOR_DEFS.map((d) => (save.gold >= d.cost ? 1 : 0)).join(''),
       JSON.stringify(save.decor_inventory),
       save.placed_decorations.length,
-      placing ? `${placing.decor_id}:${placing.uid}:${placing.rotation}` : '-',
-      selected ? `${selected.uid}:${selected.rotation}` : '-',
     ].join('|');
     if (key === this.decor_key) {
       return;
     }
     this.decor_key = key;
 
-    let head = '';
-    if (placing) {
-      const def = DECOR_MAP[placing.decor_id];
-      head = `
+    // 배치·이동·선택 중에는 창을 숨기므로(위) 머리글은 항상 「꾸미기 모드」 안내
+    const head = `
         <div class="decor-ctx">
-          <img class="decor-ctx-img" src="${SpriteUrl(DecorSpriteId(def.id))}" alt="" draggable="false">
-          <div class="decor-ctx-text"><b>${EscapeHtml(def.name)}</b> ${placing.uid ? '이동' : '배치'} 중<br><small>놓을 칸을 탭하세요 · 같은 칸을 한 번 더 탭하면 확정 (PC: R 회전 / Esc 취소)</small></div>
-        </div>
-        <div class="decor-btns">
-          <button class="btn btn-plain" data-decor-action="rotate">${Img(UiIconUrl('rotate'))} 회전</button>
-          <button class="btn btn-primary" data-decor-action="confirm">${Img(UiIconUrl('check'))} 확정</button>
-          <button class="btn btn-plain" data-decor-action="cancel">${Img(UiIconUrl('cancel'))} 취소</button>
-        </div>`;
-    } else if (selected) {
-      const def = DECOR_MAP[selected.decor_id];
-      head = `
-        <div class="decor-ctx">
-          <img class="decor-ctx-img" src="${SpriteUrl(DecorSpriteId(def.id))}" alt="" draggable="false">
-          <div class="decor-ctx-text"><b>${EscapeHtml(def.name)}</b><br><small>${DescribeBonus(def.bonus_type, def.bonus_value, def.bonus_target)}</small></div>
-        </div>
-        <div class="decor-btns">
-          <button class="btn btn-plain" data-decor-action="move">${Img(UiIconUrl('move'))} 이동</button>
-          <button class="btn btn-plain" data-decor-action="rotate">${Img(UiIconUrl('rotate'))} 회전</button>
-          <button class="btn btn-plain" data-decor-action="retrieve">${Img(UiIconUrl('retrieve'))} 회수</button>
-          <button class="icon-btn small" data-decor-action="cancel">✕</button>
-        </div>`;
-    } else {
-      head = `
-        <div class="decor-ctx">
-          <div class="decor-ctx-text"><b>꾸미기 모드</b><br><small>아래에서 꾸미기를 고르거나, 배치된 꾸미기를 탭해 이동·회전·회수하거나, 끌어서 바로 옮기세요</small></div>
+          <div class="decor-ctx-text"><b>꾸미기 모드</b><br><small>아래에서 꾸미기를 고르거나, 배치된 꾸미기를 탭하면 둘레의 원에서 회전 · 이동 · 완료 · 회수할 수 있어요</small></div>
         </div>
         <div class="decor-btns"><button class="btn btn-primary" data-decor-action="done">완료</button></div>`;
-    }
 
     const cards = DECOR_DEFS.map((def) => {
       const owned = save.decor_inventory[def.id] ?? 0;
       const placed = save.placed_decorations.filter((p) => p.decor_id === def.id).length;
       const size = GetFootprintSize(def, 0);
-      const active = placing?.decor_id === def.id && !placing.uid;
+      const active = false; // 배치 중에는 창이 숨겨져 강조할 카드가 없다
       const action = owned > 0
         ? `<button class="btn btn-auto-on" data-decor-place="${def.id}">${Img(UiIconUrl('storage'))} 배치 (${owned})</button>
            <button class="decor-sell" data-decor-sell="${def.id}" title="보관함의 1개를 판매">판매 +${FormatNumber(Math.floor(def.cost * DECOR_SELL_REFUND))}</button>`
@@ -1398,7 +1375,7 @@ export class Hud {
         <div class="decor-card ${active ? 'active' : ''}" title="${EscapeHtml(def.desc)}">
           <div class="decor-thumb"><img src="${SpriteUrl(DecorSpriteId(def.id))}" alt="" draggable="false"></div>
           <div class="decor-name">${EscapeHtml(def.name)}</div>
-          <div class="decor-meta"><span style="color:${BONUS_INFO[def.bonus_type].color}">${DescribeBonus(def.bonus_type, def.bonus_value, def.bonus_target)}</span><br>${size.w}×${size.h}칸${placed > 0 ? ` · 배치 ${placed}` : ''}</div>
+          <div class="decor-meta"><span style="color:${BONUS_INFO[def.bonus_type].color}">${DescribeDecorBonus(def)}</span><br>${size.w}×${size.h}칸${placed > 0 ? ` · 배치 ${placed}` : ''}</div>
           ${action}
         </div>`;
     }).join('');

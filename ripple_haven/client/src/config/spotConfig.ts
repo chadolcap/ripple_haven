@@ -17,9 +17,10 @@ export interface SpotConfig {
   unlock_cost: number;
 }
 
+// 시작 낚시터 교환: 나무 부두(dock)가 처음 드롭 풀 pool_pond(민물고기)를, 해안 절벽(pond)이 pool_dock(바다 물고기)을 쓴다
 export const SPOT_CONFIG: Record<string, SpotConfig> = {
-  pond: { spot_type: 'fishing', base_duration: SPOT_BALANCE.pond.duration, loot_pool_id: 'pool_pond', is_unlocked: SPOT_BALANCE.pond.unlock_cost <= 0, unlock_cost: SPOT_BALANCE.pond.unlock_cost },
-  dock: { spot_type: 'fishing', base_duration: SPOT_BALANCE.dock.duration, loot_pool_id: 'pool_dock', is_unlocked: SPOT_BALANCE.dock.unlock_cost <= 0, unlock_cost: SPOT_BALANCE.dock.unlock_cost },
+  pond: { spot_type: 'fishing', base_duration: SPOT_BALANCE.pond.duration, loot_pool_id: 'pool_dock', is_unlocked: SPOT_BALANCE.pond.unlock_cost <= 0, unlock_cost: SPOT_BALANCE.pond.unlock_cost },
+  dock: { spot_type: 'fishing', base_duration: SPOT_BALANCE.dock.duration, loot_pool_id: 'pool_pond', is_unlocked: SPOT_BALANCE.dock.unlock_cost <= 0, unlock_cost: SPOT_BALANCE.dock.unlock_cost },
   beach: { spot_type: 'fishing', base_duration: SPOT_BALANCE.beach.duration, loot_pool_id: 'pool_beach', is_unlocked: SPOT_BALANCE.beach.unlock_cost <= 0, unlock_cost: SPOT_BALANCE.beach.unlock_cost },
   flower_bush: { spot_type: 'gathering', base_duration: SPOT_BALANCE.flower_bush.duration, loot_pool_id: 'pool_flower', is_unlocked: SPOT_BALANCE.flower_bush.unlock_cost <= 0, unlock_cost: SPOT_BALANCE.flower_bush.unlock_cost },
   rocky_shore: { spot_type: 'gathering', base_duration: SPOT_BALANCE.rocky_shore.duration, loot_pool_id: 'pool_rocky', is_unlocked: SPOT_BALANCE.rocky_shore.unlock_cost <= 0, unlock_cost: SPOT_BALANCE.rocky_shore.unlock_cost },

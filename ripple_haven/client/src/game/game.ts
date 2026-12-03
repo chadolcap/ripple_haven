@@ -37,6 +37,7 @@ export const HELPER_NAME: Record<SpotDef['helper'], { name: string; icon: string
   fox: { name: '여우', icon: '🦊' },
   dog: { name: '강아지', icon: '🐶' },
   penguin: { name: '펭귄', icon: '🐧' },
+  hippo: { name: '하마', icon: '🦛' },
 };
 
 export class Game {

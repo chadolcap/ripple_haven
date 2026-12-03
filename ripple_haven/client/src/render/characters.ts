@@ -128,6 +128,7 @@ const SPECIES_STYLE: Record<HelperSpecies, SpeciesStyle> = {
   fox: { body: '#f0883a', belly: '#fff1e2', muzzle: '#fff1e2' },
   dog: { body: '#e2b47e', belly: '#f6e2c6', muzzle: '#f6e2c6' },
   penguin: { body: '#3a4060', belly: '#f6f2ec', muzzle: '#f6f2ec' }, // 실제 그림은 custom PNG — 이 색은 PNG 가 없을 때의 대체 그림용
+  hippo: { body: '#b8a6a5', belly: '#e6d8d4', muzzle: '#e6d8d4' }, // 실제 그림은 custom PNG — 대체 그림용
 };
 
 export type AnimalAction = 'fish' | 'inspect' | 'cheer' | 'idle';

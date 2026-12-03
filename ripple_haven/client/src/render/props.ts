@@ -574,16 +574,8 @@ export function DrawFlowerBed(ctx: CanvasRenderingContext2D, x: number, y: numbe
   }
 }
 
-/** 안내 표지판 (2×1) — 표지판 기둥 2개를 col 방향으로 나란히 세운다. 먼 쪽(col -)부터 그린다 */
+/** 안내 표지판 (화살표 판자 2장). 뒷면은 화살표 방향이 반대이고 글씨 없이 못만 보이며, 기둥이 판자 앞에 온다 */
 export function DrawSignpost(ctx: CanvasRenderingContext2D, x: number, y: number, back: boolean = false): void {
-  for (const a of [-0.5, 0.5]) {
-    const p = IsoPt(x, y, a, 0, 0);
-    DrawSignpostSingle(ctx, p.x, p.y, back);
-  }
-}
-
-/** 안내 표지판 1개 (화살표 판자 2장). 뒷면은 화살표 방향이 반대이고 글씨 없이 못만 보이며, 기둥이 판자 앞에 온다 */
-function DrawSignpostSingle(ctx: CanvasRenderingContext2D, x: number, y: number, back: boolean = false): void {
   DrawShadow(ctx, x, y + 1, 9, 3.5);
   const DrawPost = () => FillClayRoundRect(ctx, x - 2, y - 33, 4, 34, 2, '#8a5d36');
   const Board = (pts: Vec2[], fill: string) => {
@@ -619,12 +611,12 @@ function DrawSignpostSingle(ctx: CanvasRenderingContext2D, x: number, y: number,
   FillClayCircle(ctx, x, y - 34, 2.6, '#7a5030');
 }
 
-/** 대나무 통발 (2×1 — col 방향으로 길게 누운 원통 + 부표). 뒷면은 입구 대신 막힌 끝이 보이고 부표가 앞쪽에 온다 */
+/** 대나무 통발 (누운 원통 + 부표). 뒷면은 입구 대신 막힌 끝이 보이고 부표가 앞쪽에 온다 */
 export function DrawFishTrap(ctx: CanvasRenderingContext2D, x: number, y: number, back: boolean = false): void {
-  DrawShadow(ctx, x, y + 2, 32, 11);
+  DrawShadow(ctx, x, y + 2, 17, 6.5);
   const DrawBuoy = (b: number) => {
-    const tie = IsoPt(x, y, -0.3, 0, 15);
-    const buoy = IsoPt(x, y, -0.45, b, 3);
+    const tie = IsoPt(x, y, -0.1, 0, 15);
+    const buoy = IsoPt(x, y, -0.2, b, 3);
     ctx.strokeStyle = '#efe2c4';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -637,8 +629,8 @@ export function DrawFishTrap(ctx: CanvasRenderingContext2D, x: number, y: number
     ctx.fillStyle = '#e8473f';
     ctx.fill();
   };
-  const p0 = IsoPt(x, y, -0.75, 0, 8);
-  const p1 = IsoPt(x, y, 0.75, 0, 8);
+  const p0 = IsoPt(x, y, -0.3, 0, 8);
+  const p1 = IsoPt(x, y, 0.3, 0, 8);
   ctx.lineCap = 'round';
   ctx.strokeStyle = '#b48a55';
   ctx.lineWidth = 15;
@@ -655,13 +647,13 @@ export function DrawFishTrap(ctx: CanvasRenderingContext2D, x: number, y: number
   // 대나무 테
   ctx.strokeStyle = '#8f6a3e';
   ctx.lineWidth = 1.4;
-  for (const a of [-0.66, -0.45, -0.24, -0.03, 0.18, 0.39, 0.6]) {
+  for (const a of [-0.24, -0.08, 0.08, 0.24]) {
     const p = IsoPt(x, y, a, 0, 8);
     ctx.beginPath();
     ctx.ellipse(p.x, p.y, 2.6, 7.4, 0.46, 0, Math.PI * 2);
     ctx.stroke();
   }
-  const end = IsoPt(x, y, 0.79, 0, 8);
+  const end = IsoPt(x, y, 0.34, 0, 8);
   if (back) {
     // 막힌 끝 (엮은 마개)
     ctx.beginPath();
@@ -683,6 +675,117 @@ export function DrawFishTrap(ctx: CanvasRenderingContext2D, x: number, y: number
   ctx.fill();
   // 줄 + 부표
   DrawBuoy(-0.36);
+}
+
+/** 모래성 (모래 둔덕 위 2단 성 + 깃발). 뒷면은 문 대신 모래 벽이 보이고 깃발이 반대쪽에 꽂힌다 */
+export function DrawSandcastle(ctx: CanvasRenderingContext2D, x: number, y: number, back: boolean = false): void {
+  DrawShadow(ctx, x, y + 2, 21, 8);
+  // 모래 둔덕
+  FillClayEllipse(ctx, x, y - 1, 22, 10, '#ecd29a');
+  const SAND_TOP = '#f6e2b0';
+  const SAND_L = '#e2c584';
+  const SAND_R = '#d2b170';
+  // 아래층 성벽 + 톱니
+  DrawIsoBox(ctx, x, y, 0.3, 0.3, 11, SAND_TOP, SAND_L, SAND_R, 2);
+  // 톱니 (성벽 둘레) — 탑보다 먼 쪽 톱니 → 탑 → 가까운 쪽 톱니 순서로 그려 겹침을 맞춘다
+  const Merlon = (a: number, b: number) => {
+    const p = IsoPt(x, y, a, b, 0);
+    DrawIsoBox(ctx, p.x, p.y, 0.06, 0.06, 3.5, SAND_TOP, SAND_L, SAND_R, 13);
+  };
+  for (const [a, b] of [[-0.24, -0.24], [0.04, -0.24], [-0.24, 0.04], [0.24, -0.24], [-0.24, 0.24]] as [number, number][]) {
+    Merlon(a, b);
+  }
+  // 위층 탑
+  DrawIsoBox(ctx, x, y, 0.15, 0.15, 10, SAND_TOP, SAND_L, SAND_R, 13);
+  for (const [a, b] of [[0.04, 0.24], [0.24, 0.04], [0.24, 0.24]] as [number, number][]) {
+    Merlon(a, b);
+  }
+  for (const [a, b] of [[-0.1, 0.1], [0.1, -0.1], [0.1, 0.1]] as [number, number][]) {
+    const p = IsoPt(x, y, a, b, 0);
+    DrawIsoBox(ctx, p.x, p.y, 0.045, 0.045, 3, SAND_TOP, SAND_L, SAND_R, 23);
+  }
+  // 깃발 (탑 꼭대기)
+  const dir = back ? -1 : 1;
+  const top = IsoPt(x, y, 0, 0, 23);
+  ctx.strokeStyle = '#8a5d36';
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(top.x, top.y);
+  ctx.lineTo(top.x, top.y - 13);
+  ctx.stroke();
+  FillPolygon(ctx, [{ x: top.x, y: top.y - 13 }, { x: top.x + 9 * dir, y: top.y - 10.5 }, { x: top.x, y: top.y - 8 }], '#ef5b5b');
+  if (!back) {
+    // 아치 문 (+row 면 = 화면 왼쪽 앞)
+    const door = IsoPt(x, y, 0, 0.3, 2);
+    ctx.fillStyle = '#9a7a46';
+    ctx.beginPath();
+    ctx.moveTo(door.x - 3.5, door.y + 2);
+    ctx.lineTo(door.x - 3.5, door.y - 3);
+    ctx.arc(door.x, door.y - 3, 3.5, Math.PI, 0);
+    ctx.lineTo(door.x + 3.5, door.y + 2);
+    ctx.closePath();
+    ctx.fill();
+    // 조개 장식
+    DrawShell(ctx, IsoPt(x, y, 0.42, 0.1, 0).x, IsoPt(x, y, 0.42, 0.1, 0).y, '#f7a8b8');
+  } else {
+    // 뒷면: 모래 삽
+    const s = IsoPt(x, y, -0.15, 0.42, 0);
+    ctx.strokeStyle = '#4a8fd8';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(s.x, s.y);
+    ctx.lineTo(s.x - 6, s.y - 9);
+    ctx.stroke();
+    FillClayEllipse(ctx, s.x + 1, s.y + 1, 3, 2, '#4a8fd8');
+  }
+}
+
+/** 우체통 (나무 기둥 위 빨간 우체통 + 깃발). 뒷면은 투입구 없이 뚜껑 경첩이 보이고 깃발이 반대쪽에 온다 */
+export function DrawMailbox(ctx: CanvasRenderingContext2D, x: number, y: number, back: boolean = false): void {
+  DrawShadow(ctx, x, y + 1, 12, 5);
+  // 받침돌
+  FillClayEllipse(ctx, x, y - 1, 7, 3.5, '#a19b91');
+  // 기둥
+  FillClayRoundRect(ctx, x - 2.5, y - 26, 5, 26, 2, '#8a5d36');
+  // 우체통 몸통 (둥근 지붕 상자)
+  const bx = x;
+  const by = y - 26;
+  const W = 11;
+  const H = 12;
+  ctx.fillStyle = back ? '#c8443c' : '#e05248';
+  ctx.beginPath();
+  ctx.moveTo(bx - W, by);
+  ctx.lineTo(bx - W, by - H + 5);
+  ctx.quadraticCurveTo(bx - W, by - H - 3, bx, by - H - 3);
+  ctx.quadraticCurveTo(bx + W, by - H - 3, bx + W, by - H + 5);
+  ctx.lineTo(bx + W, by);
+  ctx.closePath();
+  ctx.fill();
+  // 밝은 윗면 하이라이트
+  FillClayEllipse(ctx, bx - 3, by - H + 1, 5, 2.4, back ? '#da6a60' : '#f07a6f');
+  // 아랫단 띠
+  FillClayRoundRect(ctx, bx - W - 0.5, by - 2, W * 2 + 1, 3, 1.2, '#a8322c');
+  const dir = back ? -1 : 1;
+  // 깃발 (옆면)
+  const fx = bx + W * dir;
+  ctx.strokeStyle = '#6a4f3a';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(fx, by - 3);
+  ctx.lineTo(fx, by - H - 7);
+  ctx.stroke();
+  FillPolygon(ctx, [{ x: fx, y: by - H - 7 }, { x: fx + 7 * dir, y: by - H - 4.5 }, { x: fx, y: by - H - 2 }], '#ffcf3f');
+  if (!back) {
+    // 투입구 + 편지 끝
+    FillClayRoundRect(ctx, bx - 6, by - 8, 12, 2.4, 1.2, '#5e2420');
+    FillPolygon(ctx, [{ x: bx - 3, y: by - 8 }, { x: bx + 3, y: by - 8 }, { x: bx + 2, y: by - 11 }, { x: bx - 2, y: by - 11 }], '#fff8e6');
+  } else {
+    // 뚜껑 경첩
+    for (const hx of [-5, 5]) {
+      FillClayRoundRect(ctx, bx + hx - 2, by - H + 1, 4, 2, 1, '#7a2a24');
+    }
+  }
 }
 
 /** 물고기 석상 (받침돌 위 뛰어오르는 물고기). 뒷면은 등지느러미 쪽 — 눈·비늘 무늬 없이 반대로 기운다 */

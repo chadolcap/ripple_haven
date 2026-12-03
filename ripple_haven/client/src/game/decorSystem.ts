@@ -171,6 +171,9 @@ export interface DecorEditState {
   selected_uid: string | null; // 선택된 배치 데코
 }
 
+/** 배치·선택한 데코를 둘러싼 원 위의 조작 아이콘 (회전 / 이동 / 완료 / 회수) */
+export type DecorHandle = 'rotate' | 'move' | 'confirm' | 'retrieve';
+
 export function CreateDecorUid(now: number): string {
   return `d${now.toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 }

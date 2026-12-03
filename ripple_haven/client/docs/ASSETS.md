@@ -14,7 +14,7 @@
 
 키 규칙은 `src/render/assets.ts`의 `CharacterSpriteKey` / `TileSpriteKey` / `FaceSpriteKey` / `DecorSpriteId` / `FrameSpriteKey`, 아이템 아이콘은 `ItemDef.icon_key`에 있다.
 
-## 캐릭터 (운영자·동물 도우미) — 37개
+## 캐릭터 (운영자·동물 도우미) — 41개
 
 | spriteKey | 파일 | 게임 크기 (w×h) | 발 위치 (ax, ay) | PNG 픽셀 | 출처 | 비고 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -41,6 +41,10 @@
 | `fox_fish` | `characters/fox_fish.png` | 33.6×43 | 21.7, 40.8 | 57×73 | 직접 제작 | 왼쪽을 봄 · 낚싯대 끝 (-23.4, -29.2) |
 | `fox_idle` | `characters/fox_idle.png` | 23.8×40.1 | 9.8, 39.3 | 80×135 | 직접 제작 | 왼쪽을 봄 |
 | `fox_inspect` | `characters/fox_inspect.png` | 38.6×39.8 | 23.5, 39 | 130×134 | 직접 제작 | 왼쪽을 봄 |
+| `hippo_cheer` | `characters/hippo_cheer.png` | 34.6×46 | 20.5, 45.3 | 76×101 | 직접 제작 | 왼쪽을 봄 |
+| `hippo_fish` | `characters/hippo_fish.png` | 39.9×46.3 | 31.3, 44.1 | 56×65 | 직접 제작 | 왼쪽을 봄 · 낚싯대 끝 (-27.7, -32.7) |
+| `hippo_idle` | `characters/hippo_idle.png` | 27.3×46 | 13.2, 45.3 | 60×101 | 직접 제작 | 왼쪽을 봄 |
+| `hippo_inspect` | `characters/hippo_inspect.png` | 41.9×46 | 27.8, 45.3 | 92×101 | 직접 제작 | 왼쪽을 봄 |
 | `penguin_cheer` | `characters/penguin_cheer.png` | 31.2×38 | 18.7, 37.2 | 60×73 | 직접 제작 | 왼쪽을 봄 |
 | `penguin_fish` | `characters/penguin_fish.png` | 32.7×34.7 | 24.1, 32.4 | 51×54 | 직접 제작 | 왼쪽을 봄 · 낚싯대 끝 (-20.9, -26) |
 | `penguin_idle` | `characters/penguin_idle.png` | 25×38 | 12.5, 37.2 | 48×73 | 직접 제작 | 왼쪽을 봄 |
@@ -56,7 +60,7 @@
 | `squirrel_idle` | `characters/squirrel_idle.png` | 25.3×37.1 | 11, 36.4 | 58×85 | 직접 제작 | 왼쪽을 봄 |
 | `squirrel_inspect` | `characters/squirrel_inspect.png` | 38.4×37.1 | 22.3, 36.4 | 88×85 | 직접 제작 | 왼쪽을 봄 |
 
-## 소품·꾸미기 — 55개
+## 소품·꾸미기 — 57개
 
 | spriteKey | 파일 | 게임 크기 (w×h) | 발 위치 (ax, ay) | PNG 픽셀 | 출처 | 비고 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -68,10 +72,10 @@
 | `campfire_flame` | `props/campfire_flame.png` | 13×23 | 6.5, 23 | 26×46 | 코드 생성 |  |
 | `decor_bait_booth` | `props/decor_bait_booth.png` | 67.5×60.5 | 34, 45 | 135×121 | 코드 생성 |  |
 | `decor_bait_booth_back` | `props/decor_bait_booth_back.png` | 67×55.5 | 33.5, 39.5 | 134×111 | 코드 생성 |  |
-| `decor_bench` | `props/decor_bench.png` | 72×58.5 | 36, 42.5 | 144×117 | 코드 생성 |  |
-| `decor_bench_back` | `props/decor_bench_back.png` | 72×53 | 36, 36.5 | 144×106 | 코드 생성 |  |
-| `decor_fish_statue` | `props/decor_fish_statue.png` | 37×47.5 | 18.5, 37.5 | 74×95 | 코드 생성 |  |
-| `decor_fish_statue_back` | `props/decor_fish_statue_back.png` | 37×47.5 | 18.5, 37.5 | 74×95 | 코드 생성 |  |
+| `decor_bench` | `props/decor_bench.png` | 45×50 | 22.5, 37 | 90×100 | 코드 생성 |  |
+| `decor_bench_back` | `props/decor_bench_back.png` | 45×43.5 | 22.5, 30.5 | 90×87 | 코드 생성 |  |
+| `decor_fish_statue` | `props/decor_fish_statue.png` | 48×72 | 24, 60 | 96×144 | 직접 제작 |  |
+| `decor_fish_statue_back` | `props/decor_fish_statue_back.png` | 48×72 | 24, 60 | 96×144 | 직접 제작 |  |
 | `decor_fish_trap` | `props/decor_fish_trap.png` | 37×31.5 | 18.5, 22 | 74×63 | 코드 생성 |  |
 | `decor_fish_trap_back` | `props/decor_fish_trap_back.png` | 41.5×31 | 23, 21.5 | 83×62 | 코드 생성 |  |
 | `decor_flower_bed` | `props/decor_flower_bed.png` | 51×40 | 25.5, 26.5 | 102×80 | 코드 생성 |  |
@@ -80,12 +84,14 @@
 | `decor_hammock_back` | `props/decor_hammock_back.png` | 70×62 | 35, 47 | 140×124 | 코드 생성 |  |
 | `decor_lantern` | `props/decor_lantern.png` | 37×50 | 11, 44 | 74×100 | 코드 생성 |  |
 | `decor_lantern_back` | `props/decor_lantern_back.png` | 37×53 | 26, 47 | 74×106 | 코드 생성 |  |
+| `decor_mailbox` | `props/decor_mailbox.png` | 32×53 | 13, 46 | 64×106 | 코드 생성 |  |
+| `decor_mailbox_back` | `props/decor_mailbox_back.png` | 32×53 | 19, 46 | 64×106 | 코드 생성 |  |
+| `decor_sandcastle` | `props/decor_sandcastle.png` | 46×49 | 23, 38 | 92×98 | 코드 생성 |  |
+| `decor_sandcastle_back` | `props/decor_sandcastle_back.png` | 49.5×49 | 26.5, 38 | 99×98 | 코드 생성 |  |
 | `decor_signpost` | `props/decor_signpost.png` | 34×43.5 | 17, 38 | 68×87 | 코드 생성 |  |
 | `decor_signpost_back` | `props/decor_signpost_back.png` | 34×43.5 | 17, 38 | 68×87 | 코드 생성 |  |
 | `decor_tent_blue` | `props/decor_tent_blue.png` | 71.5×62 | 32.5, 45 | 423×367 | 직접 제작 |  |
 | `decor_tent_blue_back` | `props/decor_tent_blue_back.png` | 71.5×62 | 32.5, 45 | 423×367 | 직접 제작 |  |
-| `decor_tent_mint` | `props/decor_tent_mint.png` | 71.5×62 | 32.5, 45 | 423×367 | 직접 제작 |  |
-| `decor_tent_mint_back` | `props/decor_tent_mint_back.png` | 71.5×62 | 32.5, 45 | 423×367 | 직접 제작 |  |
 | `decor_tent_orange` | `props/decor_tent_orange.png` | 71.5×62 | 32.5, 45 | 423×367 | 직접 제작 |  |
 | `decor_tent_orange_back` | `props/decor_tent_orange_back.png` | 71.5×62 | 32.5, 45 | 423×367 | 직접 제작 |  |
 | `decor_tent_yellow` | `props/decor_tent_yellow.png` | 71.5×62 | 32.5, 45 | 423×367 | 직접 제작 |  |
@@ -126,12 +132,12 @@
 | `face_plateau_r` | `tiles/face_plateau_r.png` | 34×47 | 33, 1 | 68×94 | 코드 생성 |  |
 | `face_sand_l` | `tiles/face_sand_l.png` | 34×47 | 1, 1 | 68×94 | 코드 생성 |  |
 | `face_sand_r` | `tiles/face_sand_r.png` | 34×47 | 33, 1 | 68×94 | 코드 생성 |  |
-| `tile_grass_a` | `tiles/tile_grass_a.png` | 68×35 | 34, 17.5 | 136×70 | 코드 생성 |  |
-| `tile_grass_b` | `tiles/tile_grass_b.png` | 68×35 | 34, 17.5 | 136×70 | 코드 생성 |  |
-| `tile_plateau_a` | `tiles/tile_plateau_a.png` | 68×35 | 34, 17.5 | 136×70 | 코드 생성 |  |
-| `tile_plateau_b` | `tiles/tile_plateau_b.png` | 68×35 | 34, 17.5 | 136×70 | 코드 생성 |  |
-| `tile_sand_a` | `tiles/tile_sand_a.png` | 68×35 | 34, 17.5 | 136×70 | 코드 생성 |  |
-| `tile_sand_b` | `tiles/tile_sand_b.png` | 68×35 | 34, 17.5 | 136×70 | 코드 생성 |  |
+| `tile_grass_a` | `tiles/tile_grass_a.png` | 69×35 | 34.5, 17.5 | 138×70 | 코드 생성 |  |
+| `tile_grass_b` | `tiles/tile_grass_b.png` | 69×35 | 34.5, 17.5 | 138×70 | 코드 생성 |  |
+| `tile_plateau_a` | `tiles/tile_plateau_a.png` | 69×35 | 34.5, 17.5 | 138×70 | 코드 생성 |  |
+| `tile_plateau_b` | `tiles/tile_plateau_b.png` | 69×35 | 34.5, 17.5 | 138×70 | 코드 생성 |  |
+| `tile_sand_a` | `tiles/tile_sand_a.png` | 69×35 | 34.5, 17.5 | 138×70 | 코드 생성 |  |
+| `tile_sand_b` | `tiles/tile_sand_b.png` | 69×35 | 34.5, 17.5 | 138×70 | 코드 생성 |  |
 | `tile_water_pond` | `tiles/tile_water_pond.png` | 69×35 | 34.5, 17.5 | 138×70 | 코드 생성 |  |
 | `tile_water_shallow` | `tiles/tile_water_shallow.png` | 69×35 | 34.5, 17.5 | 138×70 | 코드 생성 |  |
 
@@ -176,7 +182,7 @@
 | `whale_shark` | `icons/items/whale_shark.png` | 128×128 | 고래상어 (`whale_shark`) |
 | `wildflower` | `icons/items/wildflower.png` | 128×128 | 들꽃 (`wildflower`) |
 
-## UI 아이콘 — 59개
+## UI 아이콘 — 60개
 
 128×128 PNG, 투명 배경. 화면에서는 16~48px로 줄여 그린다.
 
@@ -206,6 +212,7 @@
 | `helper_bear` | `icons/ui/helper_bear.png` | 128×128 |  |
 | `helper_dog` | `icons/ui/helper_dog.png` | 128×128 |  |
 | `helper_fox` | `icons/ui/helper_fox.png` | 128×128 |  |
+| `helper_hippo` | `icons/ui/helper_hippo.png` | 128×128 |  |
 | `helper_penguin` | `icons/ui/helper_penguin.png` | 128×128 |  |
 | `helper_rabbit` | `icons/ui/helper_rabbit.png` | 128×128 |  |
 | `helper_squirrel` | `icons/ui/helper_squirrel.png` | 128×128 |  |
