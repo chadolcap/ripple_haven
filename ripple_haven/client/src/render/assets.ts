@@ -82,8 +82,8 @@ export function DecorSpriteId(decor_id: string, back: boolean = false): string {
   return back ? Key2(Key2('decor', decor_id), 'back') : Key2('decor', decor_id);
 }
 
-/** 캐릭터 spriteKey — characters/{who}_{pose}.png (who = caretaker | 동물 종 | 상점 주인, pose = idle/fish/… 또는 walk_0 등) */
-export function CharacterSpriteKey(who: HelperSpecies | 'caretaker' | 'raccoon' | 'cat', pose: string): string {
+/** 캐릭터 spriteKey — characters/{who}_{pose}.png (who = caretaker | 동물 종 | 상점 주인 | turtle(보부상), pose = idle/fish/… 또는 walk_0 등) */
+export function CharacterSpriteKey(who: HelperSpecies | 'caretaker' | 'raccoon' | 'cat' | 'turtle', pose: string): string {
   return Key2(who, pose);
 }
 

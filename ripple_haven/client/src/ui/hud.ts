@@ -71,7 +71,17 @@ export interface HudCallbacks {
   GetShopStatus(shop: ShopType): ShopEventStatus; // 지금 이벤트 상태 (EventScheduleService — HUD 는 시계·일정을 모른다)
   GetTodayEvents(): TodayEvent[]; // 오늘 일정 (입장 알림용)
   OnEventNoticeSeen(): void; // 「오늘의 상점 이벤트」 확인 → 세이브에 오늘 날짜 기록
+  // 거북이 보부상 (2026-12-03)
+  OnPeddlerBuy(decor_id: string): void; // 장식 구매 → 보관함
+  GetPeddlerRemainSec(): number; // 보부상이 떠나기까지 남은 초 (표시용)
 }
+
+/** 거북이 보부상 대사 */
+const PEDDLER_LINES = {
+  greet: ['느릿느릿… 먼바다에서 예쁜 장식을 가져왔어요.', '천천히 구경하세요~ 서두를 거 없어요.', '등짐이 무거워서 조금 쉬어 갈게요.'],
+  done: ['좋은 안목이에요~ 보관함에 넣어 뒀어요.', '섬이 한결 예뻐지겠네요.', '고마워요~ 등짐이 조금 가벼워졌어요.'],
+  poor: ['골드가 조금 모자라네요~ 다음에 또 올게요.', '천천히 모아서 오세요. 기다릴게요~'],
+};
 
 function PickLine(list: string[]): string {
   return list[Math.floor(Math.random() * list.length)] ?? '';
@@ -158,6 +168,9 @@ export class Hud {
   private station_line = ''; // 주인 대사
   private shop_selected = new Set<string>(); // 「선택 판매」 체크
   private event_notice_open = false; // 오늘의 상점 이벤트 모달이 열려 있는지
+  private peddler_open = false; // 거북이 보부상 상점 모달이 열려 있는지
+  private peddler_line = ''; // 보부상 대사
+  private peddler_key = ''; // 보부상 모달 내용 키 (골드·보유 수가 바뀌면 다시 그림)
 
   constructor(private game: Game, private cb: HudCallbacks) {
     this.el_nav.addEventListener('click', (e) => {
@@ -323,6 +336,7 @@ export class Hud {
     this.UpdateAlmanacBadge();
     this.UpdateBagBadge();
     this.UpdateStationModal();
+    this.UpdatePeddlerModal();
   }
 
   /** 꾸미기 모드 상태 전달 (main 에서 상태가 바뀔 때마다 호출) */
@@ -359,6 +373,91 @@ export class Hud {
       this.station_line = PickLine(NPC_LINES[id][kind]);
       this.station_key = '';
     }
+  }
+
+  // ── 거북이 보부상 (2026-12-03) ──
+
+  /** 보부상 상점 모달 열기 — 장식 전용 꾸미기를 판다 (산 장식은 꾸미기 보관함으로) */
+  ShowPeddler(): void {
+    this.peddler_line = PickLine(PEDDLER_LINES.greet);
+    this.ShowModal(UiIconUrl('turtle'), '거북이 보부상', this.RenderPeddler(), [{ label: '닫기', action: 'close', tone: 'primary' }], (action) => {
+      if (action.startsWith('buy:')) {
+        this.cb.OnPeddlerBuy(action.slice(4));
+        return false;
+      }
+    }, 'modal-wide peddler-modal');
+    this.peddler_open = true;
+    this.peddler_key = '';
+  }
+
+  /** 구매 직후 대사·목록 갱신 */
+  SayPeddler(kind: 'done' | 'poor'): void {
+    if (!this.peddler_open) {
+      return;
+    }
+    this.peddler_line = PickLine(PEDDLER_LINES[kind]);
+    this.UpdatePeddlerModal(); // 대사가 키에 들어 있어 목록과 함께 다시 그린다
+  }
+
+  IsPeddlerOpen(): boolean {
+    return this.peddler_open;
+  }
+
+  /** 보부상이 떠날 때 열려 있던 창을 닫는다 */
+  ClosePeddler(): void {
+    if (this.peddler_open) {
+      this.CloseModal();
+    }
+  }
+
+  /** 열린 보부상 모달 — 남은 시간 글자는 매 틱, 목록은 골드·보유 수가 바뀔 때만 다시 그린다 */
+  private UpdatePeddlerModal(): void {
+    if (!this.peddler_open) {
+      return;
+    }
+    const save = this.game.save;
+    const key = [...DECOR_DEFS.filter((d) => d.peddler).map((d) => `${save.gold >= d.cost}:${save.decor_inventory[d.id] ?? 0}`), save.placed_decorations.length, this.peddler_line].join('|');
+    if (key !== this.peddler_key) {
+      this.peddler_key = key;
+      const body = this.el_modal.querySelector<HTMLDivElement>('.modal-body');
+      const scroll = body?.scrollTop ?? 0;
+      this.SetModalBody(this.RenderPeddler());
+      if (body) {
+        body.scrollTop = scroll;
+      }
+      return;
+    }
+    const el = this.el_modal.querySelector<HTMLElement>('[data-role="peddler-remain"]');
+    if (el) {
+      el.textContent = FormatRemain(Math.max(0, Math.ceil(this.cb.GetPeddlerRemainSec())));
+    }
+  }
+
+  private RenderPeddler(): string {
+    const save = this.game.save;
+    const npc = `
+      <div class="npc-talk">
+        <span class="npc-face">${Img(UiIconUrl('turtle'))}</span>
+        <div class="npc-bubble"><b>거북이 보부상 느림보</b><span>${EscapeHtml(this.peddler_line)}</span></div>
+      </div>`;
+    const rows = DECOR_DEFS.filter((d) => d.peddler).map((def) => {
+      const size = GetFootprintSize(def, 0);
+      const owned = save.decor_inventory[def.id] ?? 0;
+      const placed = save.placed_decorations.filter((p) => p.decor_id === def.id).length;
+      const have = owned + placed > 0 ? ` · 보유 ${owned + placed}` : '';
+      return `
+        <li class="shop-row peddler-row">
+          <span class="peddler-thumb"><img src="${SpriteUrl(DecorSpriteId(def.id))}" alt="" draggable="false"></span>
+          <span class="shop-name"><b>${EscapeHtml(def.name)}</b><small>${size.w}×${size.h}칸${have}</small><small class="muted">${EscapeHtml(def.desc)}</small></span>
+          <span class="shop-btns">
+            <button class="btn btn-buy mini" data-modal-action="buy:${def.id}" ${save.gold >= def.cost ? '' : 'disabled'}>${Img(UiIconUrl('coin'))} ${FormatNumber(def.cost)}</button>
+          </span>
+        </li>`;
+    }).join('');
+    const remain = Math.max(0, Math.ceil(this.cb.GetPeddlerRemainSec()));
+    return `${npc}
+      <ul class="item-list shop-list">${rows}</ul>
+      <p class="muted small">산 장식은 꾸미기 보관함에 들어가요. 꾸미기에서 꺼내 섬에 배치하세요. 보너스 없는 장식 전용 아이템이에요.<br>보부상은 가끔 바다에서 찾아와요 · <span data-role="peddler-remain">${FormatRemain(remain)}</span> 뒤 떠나요</p>`;
   }
 
   /** 열린 상점 모달 (없으면 null) — 이벤트 시작·종료 때 내용을 다시 그리기 위함 */
@@ -1096,6 +1195,7 @@ export class Hud {
     this.modal_handler = handler ?? null;
     this.station_open = null;
     this.event_notice_open = false;
+    this.peddler_open = false;
     const btns = buttons
       .map((b) => `<button class="btn btn-${b.tone ?? 'plain'}" data-modal-action="${b.action}">${EscapeHtml(b.label)}</button>`)
       .join('');
@@ -1122,6 +1222,7 @@ export class Hud {
     this.modal_handler = null;
     this.station_open = null;
     this.event_notice_open = false;
+    this.peddler_open = false;
   }
 
   // ── 도감 ──
@@ -1362,7 +1463,8 @@ export class Hud {
         </div>
         <div class="decor-btns"><button class="btn btn-primary" data-decor-action="done">완료</button></div>`;
 
-    const cards = DECOR_DEFS.map((def) => {
+    // 거북이 보부상 장식은 여기서 살 수 없다 — 보관함에 있거나 섬에 놓인 것만 보여 준다
+    const cards = DECOR_DEFS.filter((def) => !def.peddler || (save.decor_inventory[def.id] ?? 0) > 0 || save.placed_decorations.some((p) => p.decor_id === def.id)).map((def) => {
       const owned = save.decor_inventory[def.id] ?? 0;
       const placed = save.placed_decorations.filter((p) => p.decor_id === def.id).length;
       const size = GetFootprintSize(def, 0);
@@ -1370,12 +1472,14 @@ export class Hud {
       const action = owned > 0
         ? `<button class="btn btn-auto-on" data-decor-place="${def.id}">${Img(UiIconUrl('storage'))} 배치 (${owned})</button>
            <button class="decor-sell" data-decor-sell="${def.id}" title="보관함의 1개를 판매">판매 +${FormatNumber(Math.floor(def.cost * DECOR_SELL_REFUND))}</button>`
-        : `<button class="btn btn-buy" data-decor-buy="${def.id}" ${save.gold >= def.cost ? '' : 'disabled'}>${Img(UiIconUrl('coin'))} ${FormatNumber(def.cost)}</button>`;
+        : def.peddler
+          ? `<button class="btn btn-buy" disabled title="거북이 보부상이 찾아왔을 때 살 수 있어요">${Img(UiIconUrl('turtle'))} 보부상</button>`
+          : `<button class="btn btn-buy" data-decor-buy="${def.id}" ${save.gold >= def.cost ? '' : 'disabled'}>${Img(UiIconUrl('coin'))} ${FormatNumber(def.cost)}</button>`;
       return `
         <div class="decor-card ${active ? 'active' : ''}" title="${EscapeHtml(def.desc)}">
           <div class="decor-thumb"><img src="${SpriteUrl(DecorSpriteId(def.id))}" alt="" draggable="false"></div>
           <div class="decor-name">${EscapeHtml(def.name)}</div>
-          <div class="decor-meta"><span style="color:${BONUS_INFO[def.bonus_type].color}">${DescribeDecorBonus(def)}</span><br>${size.w}×${size.h}칸${placed > 0 ? ` · 배치 ${placed}` : ''}</div>
+          <div class="decor-meta"><span style="color:${def.peddler ? '#8a7a64' : BONUS_INFO[def.bonus_type].color}">${DescribeDecorBonus(def)}</span><br>${size.w}×${size.h}칸${placed > 0 ? ` · 배치 ${placed}` : ''}</div>
           ${action}
         </div>`;
     }).join('');

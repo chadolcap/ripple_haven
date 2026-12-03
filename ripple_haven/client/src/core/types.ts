@@ -92,6 +92,7 @@ export interface DecorDef {
   bonus_value: number; // 예: 0.05 = 5%
   bonus_target: BonusTarget;
   extra_bonuses?: { type: BonusType; value: number }[]; // 보너스가 여러 개인 데코(주인공 석상)의 추가 보너스 — 대상은 bonus_target 과 같다
+  peddler?: boolean; // true = 거북이 보부상만 파는 장식 전용 꾸미기 (보너스 없음, bonus_value 0)
 }
 
 /** 맵에 배치된 데코. (col,row) = footprint 의 가장 위쪽(최소 col,row) 타일 */

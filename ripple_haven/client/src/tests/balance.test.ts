@@ -27,7 +27,8 @@ T('모든 아이템·데코·도감 보상·스팟에 밸런스 값이 있다', 
     Expect(ITEM_VALUE[item.id] > 0, `아이템 가치 없음: ${item.id}`);
   }
   for (const d of DECOR_DEFS) {
-    Expect(!!DECOR_BALANCE[d.id] && d.cost > 0 && d.bonus_value > 0, `데코 값 없음: ${d.id}`);
+    // 거북이 보부상 장식(peddler)은 보너스 없는 장식 전용이라 bonus_value 0 이 정상
+    Expect(!!DECOR_BALANCE[d.id] && d.cost > 0 && (d.peddler ? d.bonus_value === 0 : d.bonus_value > 0), `데코 값 없음: ${d.id}`);
   }
   for (const r of [...ALMANAC_MILESTONES, ...ALMANAC_SETS]) {
     Expect(ALMANAC_REWARD_VALUE[r.id] > 0, `도감 보상 값 없음: ${r.id}`);

@@ -7,6 +7,7 @@ import { SPOT_MAP } from '../data/spots';
 import { GetBonuses, GetFinalStats } from '../game/bonusSystem';
 import { CheckPlacement } from '../game/decorSystem';
 import { Game } from '../game/game';
+import { Peddler } from '../game/peddler';
 import { GetOfflineCapHours } from '../game/offline';
 import { CreateDefaultSave, MigrateSave } from '../game/saveSchema';
 import { Expect, ExpectClose, Test, type TestCase } from './testKit';
@@ -205,4 +206,62 @@ T('미끼 부스는 1×1 칸이고, 처음부터 있던 텐트·폭포 소품은
   Expect(!MAP_PROPS.some((p) => p.sprite.startsWith('tent_') || p.sprite === 'waterfall'), '텐트·폭포 없음');
   const save = CreateDefaultSave(NOW);
   Expect(CheckPlacement(save, 'bait_booth', 9, 5, 0).ok, '예전 텐트 자리 (9,5) 에 놓을 수 있다');
+});
+
+// ── 거북이 보부상 · 장식 전용 꾸미기 (2026-12-03) ──
+
+T('보부상 장식 4종은 보너스가 없고 정한 가격·크기를 따른다', () => {
+  const expect_def: Record<string, { cost: number; w: number; h: number }> = {
+    fence: { cost: 50, w: 1, h: 1 },
+    bush_small: { cost: 80, w: 1, h: 1 },
+    flower_tree: { cost: 300, w: 1, h: 2 },
+    apple_tree: { cost: 500, w: 1, h: 2 },
+  };
+  for (const [id, e] of Object.entries(expect_def)) {
+    const def = DECOR_MAP[id];
+    Expect(!!def && def.peddler === true, `${id} 보부상 장식`);
+    Expect(def.cost === e.cost && def.footprint.w === e.w && def.footprint.h === e.h, `${id} 가격·크기`);
+    Expect(def.bonus_value === 0 && !def.extra_bonuses, `${id} 보너스 없음`);
+  }
+  // 섬에 모두 놓아도 보너스 합계는 그대로
+  const game = new Game(CreateDefaultSave(NOW));
+  const AllBonuses = () => JSON.stringify((['fishing', 'gathering', 'chopping'] as const).map((k) => GetBonuses(game.save, k)));
+  const before = AllBonuses();
+  game.save.gold = 10_000;
+  const spots: [string, number, number][] = [['fence', 6, 8], ['bush_small', 7, 6], ['flower_tree', 9, 5], ['apple_tree', 11, 5]];
+  for (const [id, col, row] of spots) {
+    Expect(game.BuyDecor(id), `${id} 구매`);
+    Expect(game.PlaceDecor(id, col, row, 0, NOW) !== null, `${id} 배치 (${col},${row})`);
+  }
+  Expect(game.save.gold === 10_000 - 930, '골드 차감 930');
+  Expect(AllBonuses() === before, '보너스 변화 없음');
+});
+
+T('거북이 보부상은 찾아와 머문 뒤 떠나고, 머무는 동안에만 상점이 열린다', () => {
+  const p = new Peddler();
+  Expect(!p.IsVisible() && !p.IsOpen(), '처음에는 섬에 없음');
+  p.CallNow();
+  let arrived = false;
+  let leaving = false;
+  for (let i = 0; i < 4000 && !arrived; i++) {
+    arrived = p.Update(0.1, false) === 'arrived';
+    if (!arrived) {
+      Expect(!p.IsOpen(), '오는 중에는 닫힘');
+    }
+  }
+  Expect(arrived && p.IsOpen(), '도착하면 열림');
+  Expect(!IsWaterTile(GetTile(Math.floor(p.x), Math.floor(p.y))), '머무는 자리는 땅');
+  // 상점 창을 보고 있으면 머무는 시간이 다 돼도 잠시 기다린다
+  for (let i = 0; i < 1200; i++) {
+    p.Update(0.1, true);
+  }
+  Expect(p.IsOpen(), '창을 보는 동안은 떠나지 않음 (stay 120초 < 120초 + 유예)');
+  for (let i = 0; i < 4000 && !leaving; i++) {
+    leaving = p.Update(0.1, false) === 'leaving';
+  }
+  Expect(leaving && !p.IsOpen(), '떠나기 시작하면 닫힘');
+  for (let i = 0; i < 4000 && p.IsVisible(); i++) {
+    p.Update(0.1, false);
+  }
+  Expect(!p.IsVisible() && p.GetAwayRemain() >= 180, '바다로 돌아가 다음 방문을 기다림');
 });

@@ -31,6 +31,7 @@ import {
   type Rotation,
 } from '../game/decorSystem';
 import type { Game } from '../game/game';
+import type { Peddler } from '../game/peddler';
 import { GetBagCount, GetShopItems } from '../game/inventorySystem';
 import { GetSpotProgress, GetSpotRemainingSec } from '../game/spotSystem';
 import type { ShopEventStatus } from '../services/eventSchedule';
@@ -96,6 +97,9 @@ interface ChopRecord {
   regrow_index: number;
 }
 
+/** 거북이 보부상 그림 — characters/turtle_idle.png (직접 받은 custom PNG, 왼쪽을 바라봄) */
+const PEDDLER_SPRITE = CharacterSpriteKey('turtle', 'idle');
+
 export class Renderer {
   readonly camera = new Camera();
   hover_tile: TilePos | null = null;
@@ -105,6 +109,8 @@ export class Renderer {
   hover_decor_uid: string | null = null; // 마우스를 올린 배치 꾸미기 (이름 말풍선)
   hover_station: ShopType | null = null; // 마우스를 올린 상점 (마커 강조)
   hover_handle: DecorHandle | null = null; // 마우스를 올린 꾸미기 조작 아이콘
+  peddler: Peddler | null = null; // 거북이 보부상 (main 소유, 렌더러는 읽기만)
+  hover_peddler = false; // 마우스를 올린 보부상 (마커 강조)
   /** 상점 이벤트 상태 조회 (main 이 EventScheduleService 로 연결 — 렌더러는 시계·일정을 모른다) */
   get_shop_status: ((shop: ShopType, now: number) => ShopEventStatus) | null = null;
 
@@ -121,6 +127,7 @@ export class Renderer {
   private marker_hits: { id: string; x: number; y: number; scale: number }[] = [];
   private frame_occupancy: Map<number, string> = new Map(); // 꾸미기 모드: 이번 프레임의 데코 점유
   private station_hits: { id: ShopType; x: number; y: number; scale: number }[] = [];
+  private peddler_hit: { x: number; y: number; scale: number } | null = null; // 보부상 마커 (화면 좌표)
   private handle_hits: { id: DecorHandle; x: number; y: number; r: number }[] = []; // 꾸미기 조작 아이콘 (화면 좌표)
   private station_cheer_until: Record<ShopType, number> = { fish: 0, general: 0 }; // 주인 기뻐하기 끝 시각(ms)
   private station_event: Record<ShopType, boolean> = { fish: false, general: false }; // 이번 프레임 이벤트 진행 여부
@@ -455,6 +462,26 @@ export class Renderer {
     return null;
   }
 
+  /** 화면 좌표가 거북이 보부상(마커 또는 그림) 위인지 */
+  PickPeddler(vx: number, vy: number): boolean {
+    const p = this.peddler;
+    if (!p || !p.IsVisible()) {
+      return false;
+    }
+    const m = this.peddler_hit;
+    if (m && Math.abs(vx - m.x) <= 26 * m.scale && Math.abs(vy - m.y) <= 30 * m.scale) {
+      return true;
+    }
+    const info = GetSpriteInfo(PEDDLER_SPRITE);
+    if (!info) {
+      return false;
+    }
+    const b = this.camera.ViewToBoard(vx, vy);
+    const pos = WorldToScreen(p.x, p.y, p.z);
+    const slop = 4; // 작은 그림이라 손가락으로 누르기 쉽게 조금 넓힌다
+    return b.x >= pos.x - info.w / 2 - slop && b.x <= pos.x + info.w / 2 + slop && b.y >= pos.y - info.ay - slop && b.y <= pos.y - info.ay + info.h + slop;
+  }
+
   /** 화면 좌표 → 꾸미기 원 위의 조작 아이콘 (회전 / 이동 / 완료) */
   PickDecorHandle(vx: number, vy: number): DecorHandle | null {
     for (const h of this.handle_hits) {
@@ -566,10 +593,12 @@ export class Renderer {
     }
     this.DrawMarkers(ctx, game, now, t);
     this.DrawStationMarkers(ctx, game, t);
+    this.DrawPeddlerMarker(ctx, t);
     ctx.restore();
     if (edit) {
       this.marker_hits.length = 0;
       this.station_hits.length = 0;
+      this.peddler_hit = null;
     }
     effects.Draw(ctx, cam);
     this.handle_hits.length = 0;
@@ -1203,6 +1232,17 @@ export class Renderer {
       }
     }
 
+    // 거북이 보부상 — 땅에서는 엉금엉금(앞뒤로 늘었다 줄었다), 물에서는 몸 아래가 잠긴 채 헤엄
+    const peddler = this.peddler;
+    if (peddler && peddler.IsVisible()) {
+      const px = peddler.x;
+      const py = peddler.y;
+      items.push({
+        depth: MoverSortKey(px, py, IsoDepth(px, py, 0.04), decor_boxes),
+        draw: () => this.DrawPeddler(ctx, peddler, t),
+      });
+    }
+
     // 운영자
     const focus = caretaker.focus_spot;
     // 포즈 → 스프라이트: caretaker_idle / caretaker_walk_0·1 / caretaker_rod / caretaker_net
@@ -1368,6 +1408,71 @@ export class Renderer {
   private BobberPos(def: SpotDef): Vec2 {
     const off = def.bobber_offset ?? { col: 0, row: 0 };
     return WorldToScreen(def.tile.col + 0.5 + off.col, def.tile.row + 0.5 + off.row, GetTileZ(def.tile.col, def.tile.row));
+  }
+
+  /** 거북이 보부상 그림 (보드 좌표). 그림이 왼쪽을 보므로 facing 1(오른쪽)이면 좌우 반전된다 — DrawSprite 가 facing 을 처리 */
+  private DrawPeddler(ctx: CanvasRenderingContext2D, p: Peddler, t: number): void {
+    const pos = WorldToScreen(p.x, p.y, p.z);
+    const swim = p.IsSwimming();
+    // 엉금엉금: 기어갈 때 앞뒤로 늘었다 줄었다 + 살짝 들썩 / 쉬는 중에는 숨쉬듯 천천히
+    const k = p.moving ? Math.sin(t * 7) : Math.sin(t * 1.6) * 0.35;
+    const sx = 1 + k * 0.035;
+    const sy = 1 - k * 0.045;
+    const lift = p.moving && !swim ? Math.max(0, k) * 1.2 : 0;
+    ctx.save();
+    if (swim) {
+      // 물에 잠긴 아래쪽은 잘라 내고, 둘레에 물결
+      const ripple = 1 + Math.sin(t * 3) * 0.08;
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(pos.x, pos.y - 4, 26 * ripple, 8 * ripple, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.rect(pos.x - 60, pos.y - 80, 120, 76);
+      ctx.clip();
+      ctx.translate(pos.x, pos.y + 6 + Math.sin(t * 2.4) * 1.2);
+    } else {
+      DrawSprite(ctx, 'shadow', pos.x, pos.y, { scale: 1.3 });
+      ctx.translate(pos.x, pos.y - lift);
+    }
+    ctx.scale(sx, sy);
+    DrawSprite(ctx, PEDDLER_SPRITE, 0, 0, { flip: p.facing === -1 });
+    ctx.restore();
+  }
+
+  /** 보부상 마커 — 머무는 동안(상점이 열려 있을 때) 등짐 위에 간판 아이콘 */
+  private DrawPeddlerMarker(ctx: CanvasRenderingContext2D, t: number): void {
+    this.peddler_hit = null;
+    const p = this.peddler;
+    if (!p || !p.IsOpen()) {
+      return;
+    }
+    const cam = this.camera;
+    const zoom_k = Math.min(1, Math.max(0.75, 0.55 + cam.zoom * 0.5));
+    const screen_k = Math.min(1.3, Math.max(0.9, Math.min(this.view_w, this.view_h) / 700));
+    const ms = Math.min(1.2, Math.max(0.8, zoom_k * screen_k));
+    const b = WorldToScreen(p.x, p.y, p.z);
+    const info = GetSpriteInfo(PEDDLER_SPRITE);
+    const v = cam.BoardToView(b.x, b.y - (info?.ay ?? 34));
+    const mx = v.x;
+    const my = v.y - 26 * ms;
+    this.peddler_hit = { x: mx, y: my, scale: ms };
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.scale(ms, ms);
+    DrawStationMarker(ctx, {
+      x: 0,
+      y: 0,
+      icon_url: UiIconUrl('shop'),
+      accent: '#5aa86a',
+      sparkle: 1,
+      sparkle_color: '#c9f59a',
+      glow: false,
+      badge_icon_url: null,
+      hovered: this.hover_peddler,
+    }, t);
+    ctx.restore();
   }
 
   private FacingTo(fx: number, fy: number, tx: number, ty: number): 1 | -1 {

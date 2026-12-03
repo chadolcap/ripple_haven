@@ -16,6 +16,7 @@ import { UPGRADE_DEFS } from './data/upgrades';
 import { ALMANAC_REWARD_MAP } from './game/almanacSystem';
 import { DescribeBonus, DescribeDecorBonus, GetFinalStats } from './game/bonusSystem';
 import { Caretaker } from './game/caretaker';
+import { Peddler } from './game/peddler';
 import { FindDecorAt, GetDecorCenter, GetFootprintSize, IsDecorTile, type DecorEditState, type DecorHandle, type Rotation } from './game/decorSystem';
 import { Game, HELPER_NAME, type GameEvent } from './game/game';
 import { GetBagCount, GetShopItems } from './game/inventorySystem';
@@ -80,6 +81,9 @@ async function Boot(): Promise<void> {
   sound.InstallUnlock(window);
   effects.SetDensity(client_settings.fx_density);
   const caretaker = new Caretaker(GAME_CONFIG.caretaker.home_tile);
+  // 거북이 보부상 — 가끔 바다에서 찾아와 장식 전용 꾸미기를 판다 (방문 상태는 세이브하지 않는 연출)
+  const peddler = new Peddler();
+  renderer.peddler = peddler;
 
   // ── 저장 (실패해도 게임은 계속, 경고는 1분에 한 번) ──
   let last_write_warn = 0;
@@ -251,6 +255,20 @@ async function Boot(): Promise<void> {
       game.save.eventNotice.seen_date = LocalDateKey(shop_events.Now(Date.now()));
       DoSave();
     },
+    OnPeddlerBuy: (decor_id) => {
+      if (!peddler.IsOpen()) {
+        hud.ClosePeddler();
+        hud.ShowToast('거북이 보부상이 벌써 떠났어요', 'info', { icon: UiIconUrl('turtle') });
+        return;
+      }
+      if (game.BuyDecor(decor_id)) {
+        hud.PulseGold();
+        hud.SayPeddler('done');
+      } else {
+        hud.SayPeddler('poor');
+      }
+    },
+    GetPeddlerRemainSec: () => peddler.GetStayRemain(),
   });
   hud.SetClientSettings(client_settings);
 
@@ -553,6 +571,38 @@ async function Boot(): Promise<void> {
     hud.ShowStation(id);
   }
 
+  /** 거북이 보부상 상점 열기 — 머무는 동안만. 운영자가 옆 칸까지 걸어간다 */
+  function OpenPeddler(): void {
+    if (decor_edit.active) {
+      SetDecorMode(false);
+    }
+    SelectSpot(null);
+    if (!peddler.IsOpen()) {
+      hud.ShowToast(peddler.phase === 'leave' ? '거북이 보부상이 바다로 돌아가는 중이에요' : '거북이 보부상이 자리를 잡는 중이에요. 잠시만요!', 'info', { icon: UiIconUrl('turtle') });
+      return;
+    }
+    // 거북이 옆 칸 중 걸어갈 수 있고 운영자와 가장 가까운 칸
+    const pc = Math.floor(peddler.x);
+    const pr = Math.floor(peddler.y);
+    let best: TilePos | null = null;
+    let best_d = Infinity;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const tile = { col: pc + dc, row: pr + dr };
+      if (!IsWalkable(tile.col, tile.row) || IsDecorTile(game.save, tile) || FindSpotAtTile(tile)) {
+        continue;
+      }
+      const d = Math.hypot(tile.col + 0.5 - caretaker.x, tile.row + 0.5 - caretaker.y);
+      if (d < best_d) {
+        best_d = d;
+        best = tile;
+      }
+    }
+    if (best) {
+      caretaker.MoveToTile(best);
+    }
+    hud.ShowPeddler();
+  }
+
   /** 상점 위 연출 기준점 (지붕 위쪽) */
   function StationAnchor(id: ShopType): { x: number; y: number; z: number } {
     const def = STATION_MAP[id];
@@ -568,6 +618,10 @@ async function Boot(): Promise<void> {
     const now = Date.now();
     const tile = renderer.PickTile(vx, vy);
     let spot_id = renderer.PickMarker(vx, vy) ?? renderer.PickChopTree(vx, vy);
+    if (!spot_id && renderer.PickPeddler(vx, vy)) {
+      OpenPeddler();
+      return;
+    }
     if (!spot_id) {
       const station = renderer.PickStation(vx, vy);
       if (station) {
@@ -623,18 +677,21 @@ async function Boot(): Promise<void> {
         return;
       }
       const over_marker = renderer.PickMarker(vx, vy) ?? renderer.PickChopTree(vx, vy);
-      const over_station = over_marker ? null : renderer.PickStation(vx, vy);
+      const over_peddler = !over_marker && renderer.PickPeddler(vx, vy);
+      const over_station = over_marker || over_peddler ? null : renderer.PickStation(vx, vy);
       const over_spot = over_marker || (renderer.hover_tile && FindSpotAtTile(renderer.hover_tile));
       renderer.hover_station = over_station;
+      renderer.hover_peddler = over_peddler;
       // 스팟 마커가 우선 — 마커·거점 위가 아닐 때만 꾸미기 이름 말풍선
-      renderer.hover_decor_uid = over_marker || over_station ? null : renderer.PickDecor(game, vx, vy);
-      canvas.style.cursor = over_spot || over_station || renderer.hover_decor_uid ? 'pointer' : 'grab';
+      renderer.hover_decor_uid = over_marker || over_station || over_peddler ? null : renderer.PickDecor(game, vx, vy);
+      canvas.style.cursor = over_spot || over_station || over_peddler || renderer.hover_decor_uid ? 'pointer' : 'grab';
     },
     OnHoverEnd: () => {
       renderer.hover_handle = null;
       renderer.hover_tile = null;
       renderer.hover_decor_uid = null;
       renderer.hover_station = null;
+      renderer.hover_peddler = false;
     },
     OnPan: (dx, dy) => {
       renderer.camera.Pan(dx, dy);
@@ -821,9 +878,10 @@ async function Boot(): Promise<void> {
           sound.Play('decor', ev.action === 'place' ? 1 : 1.2);
         }
         if (ev.action === 'buy') {
-          hud.ShowToast(`${def.name} 구매! 놓을 자리를 골라 주세요`, 'good', { icon: UiIconUrl('shop') });
+          // 보부상 장식은 상점 창에서 사서 보관함으로 — 바로 배치하지 않는다
+          hud.ShowToast(def.peddler ? `${def.name} 구매! 꾸미기 보관함에 넣었어요` : `${def.name} 구매! 놓을 자리를 골라 주세요`, 'good', { icon: UiIconUrl(def.peddler ? 'storage' : 'shop') });
         } else if (ev.action === 'place') {
-          hud.ShowToast(`${def.name} 배치 · ${DescribeDecorBonus(def)}`, 'good', { icon: UiIconUrl(`bonus_${def.bonus_type}`) });
+          hud.ShowToast(`${def.name} 배치 · ${DescribeDecorBonus(def)}`, 'good', { icon: UiIconUrl(def.peddler ? 'decor' : `bonus_${def.bonus_type}`) });
         } else if (ev.action === 'retrieve') {
           hud.ShowToast(`${def.name}을(를) 보관함으로 회수했어요`, 'info', { icon: UiIconUrl('retrieve') });
         } else if (ev.action === 'sell') {
@@ -1053,6 +1111,11 @@ async function Boot(): Promise<void> {
         time_scale = ClampTimeScale(Number(v) || 1);
         return `배속 ×${time_scale}`;
       },
+      // 거북이 보부상 바로 부르기: rh_debug.peddler()
+      peddler: () => {
+        peddler.CallNow();
+        return `보부상 상태: ${peddler.phase}`;
+      },
       gold: (v: number) => {
         game.save.gold += Math.max(0, Math.floor(Number(v) || 0));
         hud.Refresh();
@@ -1141,6 +1204,13 @@ async function Boot(): Promise<void> {
       WatchShopEvents();
     }
     caretaker.Update(dt);
+    const peddler_ev = peddler.Update(dt, hud.IsPeddlerOpen());
+    if (peddler_ev === 'arrived') {
+      hud.ShowToast('거북이 보부상이 찾아왔어요! 거북이를 눌러 장식을 구경해 보세요', 'good', { icon: UiIconUrl('turtle') });
+    } else if (peddler_ev === 'leaving') {
+      hud.ClosePeddler();
+      hud.ShowToast('거북이 보부상이 바다로 떠나요. 다음에 또 만나요!', 'info', { icon: UiIconUrl('turtle') });
+    }
     effects.Update(dt);
     renderer.Render(game, caretaker, effects, now);
     hud.Update(now);

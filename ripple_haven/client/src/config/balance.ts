@@ -206,6 +206,11 @@ export const DECOR_BALANCE: Record<string, { cost: number; bonus_value: number }
   hammock: { cost: 10000, bonus_value: 0.08 }, // 전체 가치
   bait_booth: { cost: 18000, bonus_value: 0.12 }, // 전체 희귀
   fish_statue: { cost: 60000, bonus_value: 0.05 }, // 주인공 석상 — 전체 속도 (가치·희귀는 아래 DECOR_EXTRA_BALANCE)
+  // 거북이 보부상 장식 (2026-12-03) — 기능 없는 순수 장식이라 저렴하게. 보너스 0
+  fence: { cost: 50, bonus_value: 0 }, // 울타리 1×1
+  bush_small: { cost: 80, bonus_value: 0 }, // 작은 수풀 1×1
+  flower_tree: { cost: 300, bonus_value: 0 }, // 꽃나무 1×2
+  apple_tree: { cost: 500, bonus_value: 0 }, // 사과나무 1×2
 };
 
 /** 보너스가 여러 개인 데코의 추가 보너스 값 */

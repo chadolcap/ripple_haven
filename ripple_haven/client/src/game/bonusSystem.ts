@@ -218,6 +218,9 @@ export function DescribeBonus(type: BonusType, value: number, target: BonusTarge
 
 /** 표시용: 데코의 보너스 전체 — 여러 개면 "속도 +5% · 가치 +10% · 희귀 +15%" */
 export function DescribeDecorBonus(def: DecorDef): string {
+  if (def.peddler) {
+    return '장식 전용';
+  }
   const list = [{ type: def.bonus_type, value: def.bonus_value }, ...(def.extra_bonuses ?? [])];
   return list.map((b, i) => (i === 0 ? DescribeBonus(b.type, b.value, def.bonus_target) : DescribeBonus(b.type, b.value, 'all'))).join(' · ');
 }

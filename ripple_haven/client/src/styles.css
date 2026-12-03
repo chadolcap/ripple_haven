@@ -2409,3 +2409,36 @@ p.bag-warn {
     transform: none;
   }
 }
+
+/* 거북이 보부상 상점 (2026-12-03) — 장식 썸네일 + 이름·설명 */
+.peddler-row {
+  align-items: center;
+}
+
+.peddler-thumb {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--cream-2);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.peddler-thumb img {
+  max-width: 46px;
+  max-height: 46px;
+  object-fit: contain;
+}
+
+.peddler-row .shop-name {
+  text-align: left;
+}
+
+.peddler-row .shop-name small {
+  display: block;
+  text-align: left; /* .muted 의 가운데 정렬을 덮어쓴다 */
+  font-size: 11px;
+  line-height: 1.35;
+}

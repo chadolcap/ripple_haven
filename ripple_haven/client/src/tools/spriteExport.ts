@@ -17,7 +17,10 @@ import {
   DrawCampfireBase,
   DrawCampfireFlame,
   DrawDockTile,
+  DrawFence,
   DrawFishStatue,
+  DrawFruitTree,
+  DrawSmallBush,
   DrawMailbox,
   DrawSandcastle,
   DrawFishTrap,
@@ -185,6 +188,11 @@ const DECOR_DRAW: Record<string, (ctx: CanvasRenderingContext2D, back: boolean) 
     ctx.scale(0.55, 0.55);
     DrawBaitBooth(ctx, 0, 0, back);
   },
+  // 거북이 보부상 장식 (2026-12-03)
+  fence: (ctx, back) => DrawFence(ctx, 0, 0, back),
+  bush_small: (ctx, back) => DrawSmallBush(ctx, 0, 0, back),
+  flower_tree: (ctx, back) => DrawFruitTree(ctx, 0, 0, 'flower', back),
+  apple_tree: (ctx, back) => DrawFruitTree(ctx, 0, 0, 'apple', back),
 };
 for (const def of DECOR_DEFS) {
   const draw = DECOR_DRAW[def.id];

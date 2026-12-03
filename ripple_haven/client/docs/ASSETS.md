@@ -14,7 +14,7 @@
 
 키 규칙은 `src/render/assets.ts`의 `CharacterSpriteKey` / `TileSpriteKey` / `FaceSpriteKey` / `DecorSpriteId` / `FrameSpriteKey`, 아이템 아이콘은 `ItemDef.icon_key`에 있다.
 
-## 캐릭터 (운영자·동물 도우미) — 41개
+## 캐릭터 (운영자·동물 도우미) — 42개
 
 | spriteKey | 파일 | 게임 크기 (w×h) | 발 위치 (ax, ay) | PNG 픽셀 | 출처 | 비고 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -59,8 +59,9 @@
 | `squirrel_fish` | `characters/squirrel_fish.png` | 37.7×40.9 | 25, 38.7 | 59×64 | 직접 제작 | 왼쪽을 봄 · 낚싯대 끝 (-22.3, -27.7) |
 | `squirrel_idle` | `characters/squirrel_idle.png` | 25.3×37.1 | 11, 36.4 | 58×85 | 직접 제작 | 왼쪽을 봄 |
 | `squirrel_inspect` | `characters/squirrel_inspect.png` | 38.4×37.1 | 22.3, 36.4 | 88×85 | 직접 제작 | 왼쪽을 봄 |
+| `turtle_idle` | `characters/turtle_idle.png` | 60×40 | 31, 34.5 | 198×132 | 직접 제작 | 왼쪽을 봄 |
 
-## 소품·꾸미기 — 57개
+## 소품·꾸미기 — 65개
 
 | spriteKey | 파일 | 게임 크기 (w×h) | 발 위치 (ax, ay) | PNG 픽셀 | 출처 | 비고 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -70,16 +71,24 @@
 | `bush_flower` | `props/bush_flower.png` | 42×35 | 21, 26 | 84×70 | 코드 생성 |  |
 | `campfire_base` | `props/campfire_base.png` | 70×70 | 35, 41 | 140×140 | 코드 생성 |  |
 | `campfire_flame` | `props/campfire_flame.png` | 13×23 | 6.5, 23 | 26×46 | 코드 생성 |  |
+| `decor_apple_tree` | `props/decor_apple_tree.png` | 78×96.5 | 39, 76.5 | 156×193 | 코드 생성 |  |
+| `decor_apple_tree_back` | `props/decor_apple_tree_back.png` | 78×96.5 | 39, 76.5 | 156×193 | 코드 생성 |  |
 | `decor_bait_booth` | `props/decor_bait_booth.png` | 67.5×60.5 | 34, 45 | 135×121 | 코드 생성 |  |
 | `decor_bait_booth_back` | `props/decor_bait_booth_back.png` | 67×55.5 | 33.5, 39.5 | 134×111 | 코드 생성 |  |
 | `decor_bench` | `props/decor_bench.png` | 45×50 | 22.5, 37 | 90×100 | 코드 생성 |  |
 | `decor_bench_back` | `props/decor_bench_back.png` | 45×43.5 | 22.5, 30.5 | 90×87 | 코드 생성 |  |
+| `decor_bush_small` | `props/decor_bush_small.png` | 36×28 | 18, 20 | 72×56 | 코드 생성 |  |
+| `decor_bush_small_back` | `props/decor_bush_small_back.png` | 36×28 | 18, 20 | 72×56 | 코드 생성 |  |
+| `decor_fence` | `props/decor_fence.png` | 50×46 | 25, 35 | 100×92 | 코드 생성 |  |
+| `decor_fence_back` | `props/decor_fence_back.png` | 50×46 | 25, 35 | 100×92 | 코드 생성 |  |
 | `decor_fish_statue` | `props/decor_fish_statue.png` | 48×72 | 24, 60 | 96×144 | 직접 제작 |  |
 | `decor_fish_statue_back` | `props/decor_fish_statue_back.png` | 48×72 | 24, 60 | 96×144 | 직접 제작 |  |
 | `decor_fish_trap` | `props/decor_fish_trap.png` | 37×31.5 | 18.5, 22 | 74×63 | 코드 생성 |  |
 | `decor_fish_trap_back` | `props/decor_fish_trap_back.png` | 41.5×31 | 23, 21.5 | 83×62 | 코드 생성 |  |
 | `decor_flower_bed` | `props/decor_flower_bed.png` | 51×40 | 25.5, 26.5 | 102×80 | 코드 생성 |  |
 | `decor_flower_bed_back` | `props/decor_flower_bed_back.png` | 51×40 | 25.5, 26.5 | 102×80 | 코드 생성 |  |
+| `decor_flower_tree` | `props/decor_flower_tree.png` | 78×96.5 | 39, 76.5 | 156×193 | 코드 생성 |  |
+| `decor_flower_tree_back` | `props/decor_flower_tree_back.png` | 78×96.5 | 39, 76.5 | 156×193 | 코드 생성 |  |
 | `decor_hammock` | `props/decor_hammock.png` | 70×62 | 35, 47 | 140×124 | 코드 생성 |  |
 | `decor_hammock_back` | `props/decor_hammock_back.png` | 70×62 | 35, 47 | 140×124 | 코드 생성 |  |
 | `decor_lantern` | `props/decor_lantern.png` | 37×50 | 11, 44 | 74×100 | 코드 생성 |  |
@@ -182,7 +191,7 @@
 | `whale_shark` | `icons/items/whale_shark.png` | 128×128 | 고래상어 (`whale_shark`) |
 | `wildflower` | `icons/items/wildflower.png` | 128×128 | 들꽃 (`wildflower`) |
 
-## UI 아이콘 — 60개
+## UI 아이콘 — 61개
 
 128×128 PNG, 투명 배경. 화면에서는 16~48px로 줄여 그린다.
 
@@ -239,6 +248,7 @@
 | `storage` | `icons/ui/storage.png` | 128×128 |  |
 | `tip` | `icons/ui/tip.png` | 128×128 |  |
 | `trophy` | `icons/ui/trophy.png` | 128×128 |  |
+| `turtle` | `icons/ui/turtle.png` | 128×128 |  |
 | `unknown` | `icons/ui/unknown.png` | 128×128 |  |
 | `unlock` | `icons/ui/unlock.png` | 128×128 |  |
 | `upgrade` | `icons/ui/upgrade.png` | 128×128 |  |

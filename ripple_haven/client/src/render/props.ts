@@ -1161,3 +1161,117 @@ export function DrawGeneralStore(ctx: CanvasRenderingContext2D, x: number, y: nu
     },
   });
 }
+
+// ── 거북이 보부상 장식 (기능 없는 꾸미기, 2026-12-03) ──
+
+/** 나무 울타리 (1×1) — col 방향으로 기둥 3개 + 가로대 2줄. back = 뒷면(가로대가 기둥 뒤쪽) */
+export function DrawFence(ctx: CanvasRenderingContext2D, x: number, y: number, back: boolean = false): void {
+  DrawShadow(ctx, x, y + 2, 24, 8, 0.14);
+  const POST_H = 22;
+  const rail_b = back ? -0.06 : 0.06; // 가로대가 기둥 앞(+row) / 뒤(-row)
+  const Posts = () => {
+    for (const a of [-0.42, 0, 0.42]) {
+      const p = IsoPt(x, y, a, 0, 0);
+      DrawIsoBox(ctx, p.x, p.y, 0.05, 0.05, POST_H, '#c9935a', '#a8743f', '#8f6034');
+      // 뾰족한 기둥 머리
+      const tip = IsoPt(p.x, p.y, 0, 0, POST_H + 5);
+      FillPolygon(ctx, [IsoPt(p.x, p.y, -0.05, 0.05, POST_H), IsoPt(p.x, p.y, 0.05, 0.05, POST_H), tip], '#b07a44');
+      FillPolygon(ctx, [IsoPt(p.x, p.y, 0.05, 0.05, POST_H), IsoPt(p.x, p.y, 0.05, -0.05, POST_H), tip], '#946235');
+    }
+  };
+  const Rails = () => {
+    for (const h of [7, 15]) {
+      const c = IsoPt(x, y, 0, rail_b, 0);
+      DrawIsoBox(ctx, c.x, c.y, 0.48, 0.025, 3.2, '#d9a467', '#b7814a', '#9a6a3c', h);
+    }
+  };
+  if (back) {
+    Rails();
+    Posts();
+  } else {
+    Posts();
+    Rails();
+  }
+}
+
+/** 작은 수풀 (1×1) — 낮게 깔린 동글동글한 풀숲 + 풀잎 몇 가닥. 앞뒤 그림은 잎 배치만 다르다 */
+export function DrawSmallBush(ctx: CanvasRenderingContext2D, x: number, y: number, back: boolean = false): void {
+  DrawShadow(ctx, x, y + 1, 17, 6, 0.16);
+  const k = back ? -1 : 1;
+  // 풀잎 (수풀 뒤)
+  ctx.strokeStyle = '#5c9e36';
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  for (const [dx, h, lean] of [[-11, 13, -3], [10, 15, 3], [2, 18, 1]]) {
+    ctx.beginPath();
+    ctx.moveTo(x + dx * k, y - 3);
+    ctx.quadraticCurveTo(x + (dx + lean * 0.4) * k, y - h * 0.6, x + (dx + lean) * k, y - h);
+    ctx.stroke();
+  }
+  FillClayCircle(ctx, x - 7 * k, y - 6, 7, '#66ad40');
+  FillClayCircle(ctx, x + 7 * k, y - 5.5, 6.5, '#5ea23b');
+  FillClayCircle(ctx, x + 1 * k, y - 10, 8, '#78bf4b');
+  // 잎 하이라이트
+  FillClayEllipse(ctx, x - 1 * k, y - 13, 2.6, 1.6, '#9bd668');
+  FillClayEllipse(ctx, x - 8 * k, y - 8, 2, 1.3, '#8ccb5c');
+}
+
+/**
+ * 꽃나무·사과나무 (1×2, row 방향으로 긴 칸) — 줄기 하나에 row 방향으로 넓게 퍼진 둥근 수관
+ * kind = 'flower'(분홍 꽃) | 'apple'(초록 잎 + 빨간 사과). back = 뒷면(열매·꽃 배치가 다름)
+ */
+export function DrawFruitTree(ctx: CanvasRenderingContext2D, x: number, y: number, kind: 'flower' | 'apple', back: boolean = false): void {
+  DrawShadow(ctx, x, y + 2, 38, 17, 0.18);
+  const leaf = kind === 'flower' ? ['#f2a2c3', '#f7b9d3', '#ea8fb6'] : ['#6fb544', '#7cc24e', '#62a73d'];
+  // 줄기 + 갈라진 가지
+  FillClayRoundRect(ctx, x - 4, y - 28, 8, 29, 3.5, '#8a5a3a');
+  ctx.strokeStyle = '#7a4e31';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  const b0 = IsoPt(x, y, 0, -0.32, 40);
+  const b1 = IsoPt(x, y, 0, 0.32, 38);
+  ctx.beginPath();
+  ctx.moveTo(x, y - 24);
+  ctx.quadraticCurveTo(x, y - 32, b0.x, b0.y);
+  ctx.moveTo(x, y - 22);
+  ctx.quadraticCurveTo(x, y - 30, b1.x, b1.y);
+  ctx.stroke();
+  // 수관: row 방향(화면 오른쪽 위 ↔ 왼쪽 아래)으로 늘어선 둥근 덩어리 — 뒤에서 앞 순서
+  const blobs: [number, number, number, number][] = [
+    // [b, h, r, 색 인덱스]
+    [-0.5, 46, 15, 2],
+    [0.05, 60, 16, 1],
+    [0.5, 42, 15, 2],
+    [-0.22, 52, 17, 0],
+    [0.28, 50, 17, 0],
+    [0.02, 40, 15, 1],
+  ];
+  for (const [b, h, r, ci] of blobs) {
+    const p = IsoPt(x, y, 0, b, h);
+    FillClayCircle(ctx, p.x, p.y, r, leaf[ci]);
+  }
+  // 꽃·열매 점 (앞뒤에 따라 배치를 바꾼다)
+  const dots: [number, number][] = back
+    ? [[-0.48, 50], [-0.2, 40], [0.12, 62], [0.4, 46], [0.06, 48], [-0.32, 58], [0.5, 36]]
+    : [[-0.42, 44], [-0.12, 58], [0.18, 44], [0.44, 50], [-0.02, 36], [0.3, 60], [-0.5, 54]];
+  dots.forEach(([b, h], i) => {
+    const p = IsoPt(x, y, 0, b, h);
+    if (kind === 'flower') {
+      FillClayCircle(ctx, p.x, p.y, 2.8, i % 2 === 0 ? '#ffffff' : '#ffe1ee');
+      FillClayCircle(ctx, p.x, p.y, 1.1, '#ffd23f');
+    } else {
+      FillClayCircle(ctx, p.x, p.y, 3.6, i % 3 === 0 ? '#f05a4a' : '#e2453c');
+      FillEllipse(ctx, p.x - 1, p.y - 1.4, 1.2, 0.8, 'rgba(255,255,255,0.55)');
+    }
+  });
+  // 바닥에 떨어진 꽃잎 / 사과
+  if (kind === 'flower') {
+    for (const [a, b] of [[0.25, 0.42], [-0.2, 0.5], [0.15, -0.35]]) {
+      const p = IsoPt(x, y, a, b, 0);
+      FillEllipse(ctx, p.x, p.y, 2.2, 1.2, '#f7b9d3');
+    }
+  } else {
+    const p = IsoPt(x, y, back ? -0.2 : 0.22, 0.48, 0);
+    FillClayCircle(ctx, p.x, p.y - 3, 3.4, '#e2453c');
+  }
+}

@@ -36,6 +36,18 @@ export const GAME_CONFIG = {
     home_tile: { col: 7, row: 8 },
   },
 
+  // 거북이 보부상 (2026-12-03) — 가끔 바다에서 찾아와 장식 전용 꾸미기를 판다 (game/peddler.ts)
+  peddler: {
+    first_visit_sec: 40, // 접속 후 첫 방문까지
+    interval_min_sec: 180, // 떠난 뒤 다음 방문까지 (최소 3분 ~ 최대 5분 사이 무작위)
+    interval_max_sec: 300,
+    stay_sec: 120, // 머무는 시간 (이때만 상점이 열린다)
+    hold_max_sec: 90, // 상점 창을 보고 있으면 떠나기를 이만큼까지 미룬다
+    wander_every_sec: 14, // 머무는 동안 근처 칸으로 옮겨 가는 간격
+    crawl_speed: 0.45, // 땅에서 기어가는 속도 (타일/초)
+    swim_speed: 1.1, // 물에서 헤엄치는 속도 (타일/초)
+  },
+
   save: {
     key: 'ripple_haven_save_v1', // 키는 유지 (구버전 세이브를 그대로 읽어 마이그레이션)
     version: 7, // v2: almanac / placed_decorations / decor_inventory, v3: pending_offline, v4: 도감 seen·last_acquired_at, v5: claimed_rewards, v6: 가방, v7: 생선가게·잡화점·이벤트 알림 (스시 식당 제거)

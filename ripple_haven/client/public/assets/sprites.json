@@ -476,6 +476,62 @@
     "ay": 60,
     "source": "custom"
   },
+  "decor_fence": {
+    "file": "props/decor_fence.png",
+    "w": 50,
+    "h": 46,
+    "ax": 25,
+    "ay": 35
+  },
+  "decor_fence_back": {
+    "file": "props/decor_fence_back.png",
+    "w": 50,
+    "h": 46,
+    "ax": 25,
+    "ay": 35
+  },
+  "decor_bush_small": {
+    "file": "props/decor_bush_small.png",
+    "w": 36,
+    "h": 28,
+    "ax": 18,
+    "ay": 20
+  },
+  "decor_bush_small_back": {
+    "file": "props/decor_bush_small_back.png",
+    "w": 36,
+    "h": 28,
+    "ax": 18,
+    "ay": 20
+  },
+  "decor_flower_tree": {
+    "file": "props/decor_flower_tree.png",
+    "w": 78,
+    "h": 96.5,
+    "ax": 39,
+    "ay": 76.5
+  },
+  "decor_flower_tree_back": {
+    "file": "props/decor_flower_tree_back.png",
+    "w": 78,
+    "h": 96.5,
+    "ax": 39,
+    "ay": 76.5
+  },
+  "decor_apple_tree": {
+    "file": "props/decor_apple_tree.png",
+    "w": 78,
+    "h": 96.5,
+    "ax": 39,
+    "ay": 76.5
+  },
+  "decor_apple_tree_back": {
+    "file": "props/decor_apple_tree_back.png",
+    "w": 78,
+    "h": 96.5,
+    "ax": 39,
+    "ay": 76.5
+  },
   "fish_shop_back": {
     "file": "props/fish_shop_back.png",
     "w": 130,
@@ -848,6 +904,15 @@
     "h": 39.04,
     "ax": 12.71,
     "ay": 38.26,
+    "facing": "left",
+    "source": "custom"
+  },
+  "turtle_idle": {
+    "file": "characters/turtle_idle.png",
+    "w": 60,
+    "h": 40,
+    "ax": 31,
+    "ay": 34.5,
     "facing": "left",
     "source": "custom"
   },

@@ -54,6 +54,8 @@ export const UI_ICON_EMOJI: Record<string, string> = {
   cat_owner: '🐱',
   event_time: '⏰',
   event_on: '🎉',
+  // 거북이 보부상 (2026-12-03) — 실제 PNG 는 보부상 그림으로 직접 만든 custom 아이콘 (이모지는 대체용)
+  turtle: '🐢',
   // 백업 / 복원
   copy: '📋',
   download: '📥',

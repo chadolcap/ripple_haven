@@ -84,6 +84,9 @@ try {
       }
     }
     for (const d of DECOR_DEFS) {
+      if (d.peddler) {
+        continue; // 거북이 보부상 장식은 보너스가 없고 가끔만 팔아 진행 목표에서 뺀다
+      }
       const owned = save.placed_decorations.filter((p) => p.decor_id === d.id).length;
       if (owned === 0) {
         list.push({ kind: 'decor', id: d.id, cost: d.cost, label: `${d.name} 배치` });
