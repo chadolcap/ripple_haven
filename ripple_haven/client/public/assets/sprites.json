@@ -506,31 +506,31 @@
   },
   "decor_flower_tree": {
     "file": "props/decor_flower_tree.png",
-    "w": 78,
-    "h": 96.5,
-    "ax": 39,
-    "ay": 76.5
+    "w": 20,
+    "h": 38.5,
+    "ax": 10,
+    "ay": 32.5
   },
   "decor_flower_tree_back": {
     "file": "props/decor_flower_tree_back.png",
-    "w": 78,
-    "h": 96.5,
-    "ax": 39,
-    "ay": 76.5
+    "w": 20,
+    "h": 38.5,
+    "ax": 10,
+    "ay": 32.5
   },
   "decor_apple_tree": {
     "file": "props/decor_apple_tree.png",
-    "w": 78,
-    "h": 96.5,
-    "ax": 39,
-    "ay": 76.5
+    "w": 20,
+    "h": 38.5,
+    "ax": 10,
+    "ay": 32.5
   },
   "decor_apple_tree_back": {
     "file": "props/decor_apple_tree_back.png",
-    "w": 78,
-    "h": 96.5,
-    "ax": 39,
-    "ay": 76.5
+    "w": 20,
+    "h": 38.5,
+    "ax": 10,
+    "ay": 32.5
   },
   "fish_shop_back": {
     "file": "props/fish_shop_back.png",

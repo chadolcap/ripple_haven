@@ -2,7 +2,7 @@
 // 사용: npm test
 import { createServer } from 'vite';
 
-const TEST_FILES = ['/src/tests/bonusSystem.test.ts', '/src/tests/decorIntegration.test.ts', '/src/tests/balance.test.ts', '/src/tests/shopEvents.test.ts'];
+const TEST_FILES = ['/src/tests/bonusSystem.test.ts', '/src/tests/decorIntegration.test.ts', '/src/tests/balance.test.ts', '/src/tests/shopEvents.test.ts', '/src/tests/helperEnergy.test.ts'];
 
 const server = await createServer({
   logLevel: 'error',

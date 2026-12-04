@@ -19,6 +19,7 @@ export interface MarkerInfo {
   icon_url: string; // 말풍선 안 아이콘 PNG (스팟 종류 / 잠금 / 획득물)
   rarity_color: string | null;
   helper_icon_url: string | null; // 자동 도우미 배지 PNG
+  helper_asleep?: boolean; // 자동 도우미가 잠듦 (2026-12-04) — 배지를 회색으로, 라벨을 「Zzz」로
   selected: boolean;
   hovered: boolean;
 }
@@ -130,8 +131,14 @@ export function DrawSpotMarker(ctx: CanvasRenderingContext2D, m: MarkerInfo, t: 
   } else if (m.phase === 'IDLE') {
     const a = 0.7 + Math.sin(t * 4) * 0.3;
     ctx.globalAlpha = a;
-    Pill(ctx, x, label_y, m.helper_icon_url ? '대기' : 'TAP', m.helper_icon_url ? '#8d8174' : accent, '#ffffff');
+    if (m.helper_asleep) {
+      Pill(ctx, x, label_y, 'Zzz 먹이', '#6a7fb5', '#ffffff');
+    } else {
+      Pill(ctx, x, label_y, m.helper_icon_url ? '대기' : 'TAP', m.helper_icon_url ? '#8d8174' : accent, '#ffffff');
+    }
     ctx.globalAlpha = 1;
+  } else if (m.helper_asleep) {
+    Pill(ctx, x, label_y, 'Zzz 먹이', '#6a7fb5', '#ffffff');
   }
 
   // 자동 도우미 배지
@@ -141,7 +148,7 @@ export function DrawSpotMarker(ctx: CanvasRenderingContext2D, m: MarkerInfo, t: 
     const by = y - R * 0.78;
     ctx.beginPath();
     ctx.arc(bx, by, 9.5, 0, Math.PI * 2);
-    ctx.fillStyle = '#7cc24e';
+    ctx.fillStyle = m.helper_asleep ? '#8f9bb8' : '#7cc24e';
     ctx.fill();
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2;

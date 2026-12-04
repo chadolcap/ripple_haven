@@ -56,6 +56,11 @@ export const UI_ICON_EMOJI: Record<string, string> = {
   event_on: '🎉',
   // 거북이 보부상 (2026-12-03) — 실제 PNG 는 보부상 그림으로 직접 만든 custom 아이콘 (이모지는 대체용)
   turtle: '🐢',
+  // 동물 도우미 일하는 시간 · 먹이 (2026-12-04)
+  helper: '🐾', // 하단 「도우미」 메뉴
+  feed: '🥣', // 먹이 주기 · 먹이 보관함
+  turtle_feed: '🍙', // 거북이 특제 사료
+  sleep: '💤', // 잠든 도우미
   // 백업 / 복원
   copy: '📋',
   download: '📥',

@@ -32,6 +32,7 @@ import {
 } from '../game/decorSystem';
 import type { Game } from '../game/game';
 import type { Peddler } from '../game/peddler';
+import { GetSpotHelper, IsHelperAsleep } from '../game/helperSystem';
 import { GetBagCount, GetShopItems } from '../game/inventorySystem';
 import { GetSpotProgress, GetSpotRemainingSec } from '../game/spotSystem';
 import type { ShopEventStatus } from '../services/eventSchedule';
@@ -1199,8 +1200,12 @@ export class Renderer {
         const hy = def.stand_tile.row + 0.5 + shift;
         const hz = GetStandZ(def.stand_tile.col, def.stand_tile.row);
         const facing = this.FacingTo(hx, hy, def.tile.col + 0.5, def.tile.row + 0.5);
+        const helper_id = GetSpotHelper(game.save, def.id); // 2026-12-04: 스팟 → 동물 배정표
+        const asleep = IsHelperAsleep(game.save, helper_id);
         let action: AnimalAction = 'idle';
-        if (st.phase === 'COLLECTED') {
+        if (asleep) {
+          action = 'idle'; // 잠든 동물은 가만히 (아래에서 낮게 눌러 그리고 Zzz)
+        } else if (st.phase === 'COLLECTED') {
           action = 'cheer';
         } else if (st.phase === 'WORKING') {
           action = def.kind === 'fishing' ? 'fish' : 'inspect';
@@ -1213,10 +1218,14 @@ export class Renderer {
             // 기뻐하기는 깡충, 그 외에는 숨쉬듯 살짝 들썩임 (그림자는 바닥에 고정)
             const lift = action === 'cheer' ? Math.abs(Math.sin(phase_t * 9)) * 6 : Math.max(0, Math.sin(phase_t * 3)) * 0.8;
             DrawSprite(ctx, 'shadow', pos.x, pos.y, { scale: 0.69 });
-            let sprite_id = CharacterSpriteKey(def.helper, action);
+            if (asleep) {
+              this.DrawSleepingHelper(ctx, CharacterSpriteKey(helper_id, 'idle'), pos.x, pos.y, facing, phase_t);
+              return;
+            }
+            let sprite_id = CharacterSpriteKey(helper_id, action);
             if (def.kind === 'chopping' && st.phase === 'WORKING') {
               // 도끼질: 치켜든 프레임(0) ↔ 내려찍는 프레임(1). 도끼 그림이 없는 동물은 채집 포즈로 대신한다
-              const chop_id = CharacterSpriteKey(def.helper, `chop_${this.ChopSwing(t, def).frame}`);
+              const chop_id = CharacterSpriteKey(helper_id, `chop_${this.ChopSwing(t, def).frame}`);
               if (GetSpriteInfo(chop_id)) {
                 sprite_id = chop_id;
               }
@@ -1411,6 +1420,39 @@ export class Renderer {
   }
 
   /** 거북이 보부상 그림 (보드 좌표). 그림이 왼쪽을 보므로 facing 1(오른쪽)이면 좌우 반전된다 — DrawSprite 가 facing 을 처리 */
+  /**
+   * 잠든 도우미 (2026-12-04) — 위아래로 살짝 눌러 웅크린 느낌으로 그리고, 머리 위로 「Z」가 천천히 떠오른다
+   */
+  private DrawSleepingHelper(ctx: CanvasRenderingContext2D, sprite_id: string, x: number, y: number, facing: number, t: number): void {
+    const breathe = 1 + Math.sin(t * 1.6) * 0.025;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1.04, 0.86 * breathe);
+    ctx.globalAlpha = 0.95;
+    DrawSprite(ctx, sprite_id, 0, 0, { flip: facing === -1 });
+    ctx.restore();
+    const info = GetSpriteInfo(sprite_id);
+    const top = y - (info ? info.ay * 0.86 : 30);
+    ctx.save();
+    ctx.font = `900 13px ${UI_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    for (let i = 0; i < 3; i++) {
+      const p = (t * 0.45 + i / 3) % 1; // 0 → 1 로 떠오르며 사라짐
+      const zx = x + 6 + p * 12;
+      const zy = top - 4 - p * 22;
+      const size = 9 + p * 6;
+      ctx.globalAlpha = Math.sin(p * Math.PI);
+      ctx.font = `900 ${size}px ${UI_FONT}`;
+      ctx.strokeText('Z', zx, zy);
+      ctx.fillStyle = '#6a7fb5';
+      ctx.fillText('Z', zx, zy);
+    }
+    ctx.restore();
+  }
+
   private DrawPeddler(ctx: CanvasRenderingContext2D, p: Peddler, t: number): void {
     const pos = WorldToScreen(p.x, p.y, p.z);
     const swim = p.IsSwimming();
@@ -1572,7 +1614,8 @@ export class Renderer {
               ? ItemIconUrl(item.id)
               : UiIconUrl(SPOT_KIND_INFO[def.kind].icon),
           rarity_color: item ? RARITY_INFO[item.rarity].color : null,
-          helper_icon_url: st.auto ? HelperIconUrl(def.helper) : null,
+          helper_icon_url: st.auto ? HelperIconUrl(GetSpotHelper(game.save, def.id)) : null,
+          helper_asleep: st.auto && IsHelperAsleep(game.save, GetSpotHelper(game.save, def.id)),
           selected: this.selected_spot_id === def.id,
           hovered: hover_spot === def.id,
         },

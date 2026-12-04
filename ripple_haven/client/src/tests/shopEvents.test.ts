@@ -1,3 +1,4 @@
+import { GAME_CONFIG } from '../config/gameConfig';
 import { BAG_BALANCE } from '../config/balance';
 import { GetTile, IsWalkable, IsWaterTile } from '../core/world';
 import { ALMANAC_MILESTONES } from '../data/almanac';
@@ -212,7 +213,7 @@ T('v6 세이브 → v7: 판매 기록을 품목별로 나누고, 스시 접시�
     },
   };
   const save = MigrateSave(v6, NOW)!;
-  Expect(save.version === 7, '버전');
+  Expect(save.version === GAME_CONFIG.save.version, '버전 (현재 버전으로 올라감)');
   Expect(save.gold === 100 + 18 + 11, `정산 골드 ${save.gold}`);
   Expect(!('sushiShopState' in save) || (save as unknown as Record<string, unknown>).sushiShopState === undefined, '스시 데이터 제거');
   Expect(save.shopState.fish.items_sold === 3 && save.shopState.general.items_sold === 1, '판매 수 나눔');

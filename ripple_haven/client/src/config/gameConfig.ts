@@ -50,7 +50,7 @@ export const GAME_CONFIG = {
 
   save: {
     key: 'ripple_haven_save_v1', // 키는 유지 (구버전 세이브를 그대로 읽어 마이그레이션)
-    version: 7, // v2: almanac / placed_decorations / decor_inventory, v3: pending_offline, v4: 도감 seen·last_acquired_at, v5: claimed_rewards, v6: 가방, v7: 생선가게·잡화점·이벤트 알림 (스시 식당 제거)
+    version: 8, // v2: almanac / placed_decorations / decor_inventory, v3: pending_offline, v4: 도감 seen·last_acquired_at, v5: claimed_rewards, v6: 가방, v7: 생선가게·잡화점·이벤트 알림 (스시 식당 제거), v8: 동물 도우미 일하는 시간·배정표·먹이 보관함
     autosave_interval_ms: 5000,
     backup_key: 'ripple_haven_auto_backup', // 자동 백업 슬롯 (초기화·복원 직전, 주기적)
     corrupt_key: 'ripple_haven_corrupt', // 읽지 못한 원본 세이브 보관

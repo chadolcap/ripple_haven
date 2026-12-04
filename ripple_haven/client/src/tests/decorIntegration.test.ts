@@ -214,8 +214,8 @@ T('보부상 장식 4종은 보너스가 없고 정한 가격·크기를 따른�
   const expect_def: Record<string, { cost: number; w: number; h: number }> = {
     fence: { cost: 50, w: 1, h: 1 },
     bush_small: { cost: 80, w: 1, h: 1 },
-    flower_tree: { cost: 300, w: 1, h: 2 },
-    apple_tree: { cost: 500, w: 1, h: 2 },
+    flower_tree: { cost: 300, w: 1, h: 1 },
+    apple_tree: { cost: 500, w: 1, h: 1 },
   };
   for (const [id, e] of Object.entries(expect_def)) {
     const def = DECOR_MAP[id];

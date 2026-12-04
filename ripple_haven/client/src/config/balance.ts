@@ -209,8 +209,8 @@ export const DECOR_BALANCE: Record<string, { cost: number; bonus_value: number }
   // 거북이 보부상 장식 (2026-12-03) — 기능 없는 순수 장식이라 저렴하게. 보너스 0
   fence: { cost: 50, bonus_value: 0 }, // 울타리 1×1
   bush_small: { cost: 80, bonus_value: 0 }, // 작은 수풀 1×1
-  flower_tree: { cost: 300, bonus_value: 0 }, // 꽃나무 1×2
-  apple_tree: { cost: 500, bonus_value: 0 }, // 사과나무 1×2
+  flower_tree: { cost: 300, bonus_value: 0 }, // 꽃나무 1×1
+  apple_tree: { cost: 500, bonus_value: 0 }, // 사과나무 1×1
 };
 
 /** 보너스가 여러 개인 데코의 추가 보너스 값 */
@@ -263,4 +263,22 @@ export const OFFLINE_BALANCE = {
 
 export const ECONOMY_BALANCE = {
   start_gold: 0,
+};
+
+// ── 동물 도우미 일하는 시간 · 먹이 (2026-12-04) ──
+
+/**
+ * 도우미(동물)마다 일하는 시간이 있고, 다 쓰면 잠든다. 잠든 동물에게 먹이 1개를 주면 깨어나 다시 일한다.
+ * 일하는 시간 순서: 일반 아이템 < 희귀 < 에픽 < 보부상 특제 사료 (전설은 먹이로 쓰지 않는다)
+ */
+export const HELPER_ENERGY_BALANCE = {
+  // ※ 테스트용 짧은 시간 (2026-12-04) — 원래 값: start 3시간 · 일반 3시간 · 희귀 6시간 · 에픽 12시간
+  start_sec: 10 * 60, // 처음 일을 시작할 때 받는 일하는 시간
+  feed_sec: { common: 10 * 60, rare: 20 * 60, epic: 30 * 60 } as Partial<Record<Rarity, number>>, // 아이템 먹이 1개당
+  storage_capacity: 30, // 먹이 보관함에 넣어 둘 수 있는 아이템 먹이 수 (보부상 사료는 따로)
+};
+
+/** 거북이 보부상이 파는 먹이 (data/feeds.ts) */
+export const FEED_BALANCE: Record<string, { cost: number; work_sec: number }> = {
+  turtle_feed: { cost: 2000, work_sec: 60 * 60 }, // 거북이 특제 사료 (※ 테스트용 — 원래 값 24시간)
 };

@@ -1217,61 +1217,73 @@ export function DrawSmallBush(ctx: CanvasRenderingContext2D, x: number, y: numbe
 }
 
 /**
- * 꽃나무·사과나무 (1×2, row 방향으로 긴 칸) — 줄기 하나에 row 방향으로 넓게 퍼진 둥근 수관
+ * 꽃나무·사과나무 (1×1) — 한 칸에 서 있는 둥근 수관의 작은 나무 (처음 1.5칸 높이로 그린 뒤 1/3 로 줄여 약 32px)
  * kind = 'flower'(분홍 꽃) | 'apple'(초록 잎 + 빨간 사과). back = 뒷면(열매·꽃 배치가 다름)
+ * 1×1 이라 칸 방향이 없으므로 수관 위치는 화면 px 기준 [dx, 높이] 로 정한다 (폭은 한 칸 안: 약 ±25px)
  */
 export function DrawFruitTree(ctx: CanvasRenderingContext2D, x: number, y: number, kind: 'flower' | 'apple', back: boolean = false): void {
-  DrawShadow(ctx, x, y + 2, 38, 17, 0.18);
+  // 2026-12-04: 지금 크기의 1/2 로 축소 — 바닥 기준점(x, y)을 중심으로 통째로 줄여 그린다 (아래 수치는 축소 전 기준)
+  // 2026-12-04: 거기서 2/3 로 한 번 더 축소 → 원래의 1/3
+  const scale = 1 / 3;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  DrawFruitTreeBody(ctx, 0, 0, kind, back);
+  ctx.restore();
+}
+
+function DrawFruitTreeBody(ctx: CanvasRenderingContext2D, x: number, y: number, kind: 'flower' | 'apple', back: boolean): void {
+  DrawShadow(ctx, x, y + 2, 26, 12, 0.18);
   const leaf = kind === 'flower' ? ['#f2a2c3', '#f7b9d3', '#ea8fb6'] : ['#6fb544', '#7cc24e', '#62a73d'];
-  // 줄기 + 갈라진 가지
-  FillClayRoundRect(ctx, x - 4, y - 28, 8, 29, 3.5, '#8a5a3a');
+  // 줄기 + 짧게 갈라진 가지
+  FillClayRoundRect(ctx, x - 4, y - 38, 8, 39, 3.5, '#8a5a3a');
   ctx.strokeStyle = '#7a4e31';
   ctx.lineWidth = 4;
   ctx.lineCap = 'round';
-  const b0 = IsoPt(x, y, 0, -0.32, 40);
-  const b1 = IsoPt(x, y, 0, 0.32, 38);
   ctx.beginPath();
-  ctx.moveTo(x, y - 24);
-  ctx.quadraticCurveTo(x, y - 32, b0.x, b0.y);
-  ctx.moveTo(x, y - 22);
-  ctx.quadraticCurveTo(x, y - 30, b1.x, b1.y);
+  ctx.moveTo(x, y - 32);
+  ctx.quadraticCurveTo(x, y - 40, x - 10, y - 46);
+  ctx.moveTo(x, y - 30);
+  ctx.quadraticCurveTo(x, y - 38, x + 10, y - 45);
   ctx.stroke();
-  // 수관: row 방향(화면 오른쪽 위 ↔ 왼쪽 아래)으로 늘어선 둥근 덩어리 — 뒤에서 앞 순서
+  // 수관: 위로 쌓인 둥근 덩어리 — 뒤에서 앞 순서
   const blobs: [number, number, number, number][] = [
-    // [b, h, r, 색 인덱스]
-    [-0.5, 46, 15, 2],
-    [0.05, 60, 16, 1],
-    [0.5, 42, 15, 2],
-    [-0.22, 52, 17, 0],
-    [0.28, 50, 17, 0],
-    [0.02, 40, 15, 1],
+    // [dx, h, r, 색 인덱스]
+    [-12, 58, 13, 2],
+    [12, 60, 13, 2],
+    [0, 80, 14, 1],
+    [-8, 70, 14, 0],
+    [9, 70, 14, 0],
+    [-10, 50, 12, 1],
+    [10, 50, 12, 1],
+    [0, 56, 14, 0],
   ];
-  for (const [b, h, r, ci] of blobs) {
-    const p = IsoPt(x, y, 0, b, h);
-    FillClayCircle(ctx, p.x, p.y, r, leaf[ci]);
+  for (const [dx, h, r, ci] of blobs) {
+    FillClayCircle(ctx, x + dx, y - h, r, leaf[ci]);
   }
   // 꽃·열매 점 (앞뒤에 따라 배치를 바꾼다)
   const dots: [number, number][] = back
-    ? [[-0.48, 50], [-0.2, 40], [0.12, 62], [0.4, 46], [0.06, 48], [-0.32, 58], [0.5, 36]]
-    : [[-0.42, 44], [-0.12, 58], [0.18, 44], [0.44, 50], [-0.02, 36], [0.3, 60], [-0.5, 54]];
-  dots.forEach(([b, h], i) => {
-    const p = IsoPt(x, y, 0, b, h);
+    ? [[-16, 56], [-6, 46], [6, 84], [15, 62], [2, 64], [-10, 76], [12, 46]]
+    : [[-15, 50], [-6, 74], [8, 52], [16, 64], [0, 44], [7, 82], [-17, 64]];
+  dots.forEach(([dx, h], i) => {
+    const px = x + dx;
+    const py = y - h;
     if (kind === 'flower') {
-      FillClayCircle(ctx, p.x, p.y, 2.8, i % 2 === 0 ? '#ffffff' : '#ffe1ee');
-      FillClayCircle(ctx, p.x, p.y, 1.1, '#ffd23f');
+      FillClayCircle(ctx, px, py, 2.8, i % 2 === 0 ? '#ffffff' : '#ffe1ee');
+      FillClayCircle(ctx, px, py, 1.1, '#ffd23f');
     } else {
-      FillClayCircle(ctx, p.x, p.y, 3.6, i % 3 === 0 ? '#f05a4a' : '#e2453c');
-      FillEllipse(ctx, p.x - 1, p.y - 1.4, 1.2, 0.8, 'rgba(255,255,255,0.55)');
+      FillClayCircle(ctx, px, py, 3.6, i % 3 === 0 ? '#f05a4a' : '#e2453c');
+      FillEllipse(ctx, px - 1, py - 1.4, 1.2, 0.8, 'rgba(255,255,255,0.55)');
     }
   });
-  // 바닥에 떨어진 꽃잎 / 사과
+  // 바닥에 떨어진 꽃잎 / 사과 (한 칸 안쪽)
   if (kind === 'flower') {
-    for (const [a, b] of [[0.25, 0.42], [-0.2, 0.5], [0.15, -0.35]]) {
+    for (const [a, b] of [[0.28, 0.12], [-0.12, 0.3], [0.1, -0.3]]) {
       const p = IsoPt(x, y, a, b, 0);
       FillEllipse(ctx, p.x, p.y, 2.2, 1.2, '#f7b9d3');
     }
   } else {
-    const p = IsoPt(x, y, back ? -0.2 : 0.22, 0.48, 0);
+    const p = IsoPt(x, y, back ? 0.1 : 0.3, back ? 0.3 : 0.1, 0);
     FillClayCircle(ctx, p.x, p.y - 3, 3.4, '#e2453c');
   }
 }

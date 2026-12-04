@@ -71,8 +71,8 @@
 | `bush_flower` | `props/bush_flower.png` | 42×35 | 21, 26 | 84×70 | 코드 생성 |  |
 | `campfire_base` | `props/campfire_base.png` | 70×70 | 35, 41 | 140×140 | 코드 생성 |  |
 | `campfire_flame` | `props/campfire_flame.png` | 13×23 | 6.5, 23 | 26×46 | 코드 생성 |  |
-| `decor_apple_tree` | `props/decor_apple_tree.png` | 78×96.5 | 39, 76.5 | 156×193 | 코드 생성 |  |
-| `decor_apple_tree_back` | `props/decor_apple_tree_back.png` | 78×96.5 | 39, 76.5 | 156×193 | 코드 생성 |  |
+| `decor_apple_tree` | `props/decor_apple_tree.png` | 20×38.5 | 10, 32.5 | 40×77 | 코드 생성 |  |
+| `decor_apple_tree_back` | `props/decor_apple_tree_back.png` | 20×38.5 | 10, 32.5 | 40×77 | 코드 생성 |  |
 | `decor_bait_booth` | `props/decor_bait_booth.png` | 67.5×60.5 | 34, 45 | 135×121 | 코드 생성 |  |
 | `decor_bait_booth_back` | `props/decor_bait_booth_back.png` | 67×55.5 | 33.5, 39.5 | 134×111 | 코드 생성 |  |
 | `decor_bench` | `props/decor_bench.png` | 45×50 | 22.5, 37 | 90×100 | 코드 생성 |  |
@@ -87,8 +87,8 @@
 | `decor_fish_trap_back` | `props/decor_fish_trap_back.png` | 41.5×31 | 23, 21.5 | 83×62 | 코드 생성 |  |
 | `decor_flower_bed` | `props/decor_flower_bed.png` | 51×40 | 25.5, 26.5 | 102×80 | 코드 생성 |  |
 | `decor_flower_bed_back` | `props/decor_flower_bed_back.png` | 51×40 | 25.5, 26.5 | 102×80 | 코드 생성 |  |
-| `decor_flower_tree` | `props/decor_flower_tree.png` | 78×96.5 | 39, 76.5 | 156×193 | 코드 생성 |  |
-| `decor_flower_tree_back` | `props/decor_flower_tree_back.png` | 78×96.5 | 39, 76.5 | 156×193 | 코드 생성 |  |
+| `decor_flower_tree` | `props/decor_flower_tree.png` | 20×38.5 | 10, 32.5 | 40×77 | 코드 생성 |  |
+| `decor_flower_tree_back` | `props/decor_flower_tree_back.png` | 20×38.5 | 10, 32.5 | 40×77 | 코드 생성 |  |
 | `decor_hammock` | `props/decor_hammock.png` | 70×62 | 35, 47 | 140×124 | 코드 생성 |  |
 | `decor_hammock_back` | `props/decor_hammock_back.png` | 70×62 | 35, 47 | 140×124 | 코드 생성 |  |
 | `decor_lantern` | `props/decor_lantern.png` | 37×50 | 11, 44 | 74×100 | 코드 생성 |  |
@@ -191,7 +191,7 @@
 | `whale_shark` | `icons/items/whale_shark.png` | 128×128 | 고래상어 (`whale_shark`) |
 | `wildflower` | `icons/items/wildflower.png` | 128×128 | 들꽃 (`wildflower`) |
 
-## UI 아이콘 — 61개
+## UI 아이콘 — 65개
 
 128×128 PNG, 투명 배경. 화면에서는 16~48px로 줄여 그린다.
 
@@ -215,9 +215,11 @@
 | `download` | `icons/ui/download.png` | 128×128 |  |
 | `event_on` | `icons/ui/event_on.png` | 128×128 |  |
 | `event_time` | `icons/ui/event_time.png` | 128×128 |  |
+| `feed` | `icons/ui/feed.png` | 128×128 |  |
 | `fish` | `icons/ui/fish.png` | 128×128 |  |
 | `fish_shop` | `icons/ui/fish_shop.png` | 128×128 |  |
 | `general_store` | `icons/ui/general_store.png` | 128×128 |  |
+| `helper` | `icons/ui/helper.png` | 128×128 |  |
 | `helper_bear` | `icons/ui/helper_bear.png` | 128×128 |  |
 | `helper_dog` | `icons/ui/helper_dog.png` | 128×128 |  |
 | `helper_fox` | `icons/ui/helper_fox.png` | 128×128 |  |
@@ -238,6 +240,7 @@
 | `save` | `icons/ui/save.png` | 128×128 |  |
 | `settings` | `icons/ui/settings.png` | 128×128 |  |
 | `shop` | `icons/ui/shop.png` | 128×128 |  |
+| `sleep` | `icons/ui/sleep.png` | 128×128 |  |
 | `sound_off` | `icons/ui/sound_off.png` | 128×128 |  |
 | `sound_on` | `icons/ui/sound_on.png` | 128×128 |  |
 | `sparkle` | `icons/ui/sparkle.png` | 128×128 |  |
@@ -249,6 +252,7 @@
 | `tip` | `icons/ui/tip.png` | 128×128 |  |
 | `trophy` | `icons/ui/trophy.png` | 128×128 |  |
 | `turtle` | `icons/ui/turtle.png` | 128×128 |  |
+| `turtle_feed` | `icons/ui/turtle_feed.png` | 128×128 |  |
 | `unknown` | `icons/ui/unknown.png` | 128×128 |  |
 | `unlock` | `icons/ui/unlock.png` | 128×128 |  |
 | `upgrade` | `icons/ui/upgrade.png` | 128×128 |  |

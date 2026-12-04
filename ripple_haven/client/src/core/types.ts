@@ -174,6 +174,23 @@ export interface EventNoticeState {
 }
 
 /** LocalStorage 세이브 데이터 */
+/** 동물 도우미 한 마리의 상태 (v8) */
+export interface HelperState {
+  work_left_sec: number; // 남은 일하는 시간(초). 0 이면 잠든 상태
+  started: boolean; // 처음 일을 시작했는지 (처음 시작할 때 기본 일하는 시간을 한 번 받는다)
+  fed_count: number; // 먹이를 먹은 횟수 (나중에 친밀도 등에 쓰려고 기록만 한다)
+}
+
+/** 보부상이 파는 먹이 (data/feeds.ts) */
+export interface FeedDef {
+  id: string;
+  name: string;
+  desc: string;
+  cost: number;
+  work_sec: number; // 먹이면 받는 일하는 시간(초)
+  icon: string; // UI 아이콘 키 (icons/ui/{icon}.png)
+}
+
 export interface SaveState {
   version: number;
   gold: number;
@@ -190,6 +207,10 @@ export interface SaveState {
   bagCapacity: number; // 가방 최대 수량 (「큰 가방」 레벨로 다시 계산해 저장)
   shopState: Record<ShopType, ShopRecord>; // 상점별 판매 기록 (v7, 구 npcShopState)
   eventNotice: EventNoticeState; // 오늘의 상점 이벤트 알림 확인 여부 (v7)
+  // v8 — 동물 도우미 일하는 시간 · 먹이 (2026-12-04)
+  helpers: Record<HelperSpecies, HelperState>; // 동물별 일하는 시간 (스팟이 아니라 동물에 붙는다)
+  spot_helpers: Record<string, HelperSpecies>; // 스팟 → 일하는 동물 배정표 (나중에 동물을 골라 배치할 수 있게 미리 분리)
+  feed_storage: Record<string, number>; // 먹이 보관함: 아이템 id 또는 보부상 사료 id → 수량 (가방과 따로)
   created_at: number;
   last_saved_at: number;
 }

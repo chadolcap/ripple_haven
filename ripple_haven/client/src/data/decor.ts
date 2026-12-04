@@ -30,8 +30,8 @@ export const DECOR_DEFS: DecorDef[] = [
   // 거북이 보부상 장식 (2026-12-03) — 보부상 상점에서만 산다. 보너스 없는 순수 장식 (bonus_* 는 형식만 맞춘 값)
   { id: 'fence', name: '나무 울타리', desc: '섬 둘레를 아기자기하게 꾸며 주는 울타리예요.', cost: DECOR_BALANCE.fence.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.fence.bonus_value, bonus_target: 'all', peddler: true },
   { id: 'bush_small', name: '작은 수풀', desc: '동글동글한 풀숲. 빈자리를 초록으로 채워요.', cost: DECOR_BALANCE.bush_small.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.bush_small.bonus_value, bonus_target: 'all', peddler: true },
-  { id: 'flower_tree', name: '꽃나무', desc: '분홍 꽃이 활짝 핀 나무. 꽃잎이 살랑살랑 떨어져요.', cost: DECOR_BALANCE.flower_tree.cost, footprint: { w: 1, h: 2 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.flower_tree.bonus_value, bonus_target: 'all', peddler: true },
-  { id: 'apple_tree', name: '사과나무', desc: '빨간 사과가 주렁주렁 열린 나무예요.', cost: DECOR_BALANCE.apple_tree.cost, footprint: { w: 1, h: 2 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.apple_tree.bonus_value, bonus_target: 'all', peddler: true },
+  { id: 'flower_tree', name: '꽃나무', desc: '분홍 꽃이 활짝 핀 나무. 꽃잎이 살랑살랑 떨어져요.', cost: DECOR_BALANCE.flower_tree.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.flower_tree.bonus_value, bonus_target: 'all', peddler: true },
+  { id: 'apple_tree', name: '사과나무', desc: '빨간 사과가 주렁주렁 열린 나무예요.', cost: DECOR_BALANCE.apple_tree.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.apple_tree.bonus_value, bonus_target: 'all', peddler: true },
 ];
 
 export const DECOR_MAP: Record<string, DecorDef> = Object.fromEntries(DECOR_DEFS.map((def) => [def.id, def]));

@@ -3,6 +3,9 @@
 // 12차: 수령물은 가방으로 → 적극 플레이 중에는 가방이 절반쯤 차거나 팔아서 다음 구매를 할 수 있으면 생선가게·잡화점에 평소 단가로 판다.
 //       방치 중에는 판매하지 않는다 (가방이 넘친 만큼만 반값 판매). 이벤트 타임 배율은 넣지 않는다 (보수적인 곡선)
 //       npm run simulate -- --active=480 --hours=8 --seed=7
+// 2026-12-04: 동물 도우미는 일하는 시간(처음 3시간)을 다 쓰면 잠든다. 적극 플레이 중에는 잠들면 바로,
+//       방치 중에는 --visit 분마다 들러 잠든 도우미에게 가장 짧은 먹이(보관함 → 가방, 일반부터)를 준다.
+//       --visit=0 이면 방치 중에 들르지 않는다 (먹이를 주지 않는 최악의 경우)
 // 테스트 패키지 없이 이미 설치된 Vite 로 TS 모듈을 Node 에서 불러온다.
 import { createServer } from 'vite';
 
@@ -16,6 +19,7 @@ const HOURS = Number(args.hours ?? 8);
 const ACTIVE_MIN = Number(args.active ?? 30); // 이 시간(분) 동안은 직접 탭, 이후에는 자동 도우미만
 const SEED = Number(args.seed ?? 1);
 const STEP = 0.25; // 시뮬레이션 간격(초)
+const VISIT_MIN = Number(args.visit ?? 60); // 방치 중 들르는 간격(분). 0 = 들르지 않음
 const REACTION_SEC = 1.5; // 완료·대기 스팟을 다시 탭하기까지 걸리는 평균 반응 시간
 const CHECKPOINTS_MIN = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720, 1440];
 
@@ -45,6 +49,7 @@ try {
   const { GetFinalStats } = await L('/src/game/bonusSystem.ts');
   const { MAP_ROWS } = await L('/src/data/mapLayout.ts');
   const { GetBagCount, GetShopValue } = await L('/src/game/inventorySystem.ts');
+  const { HELPER_ORDER, IsHelperAsleep, GetFeedOptions } = await L('/src/game/helperSystem.ts');
 
   const T0 = 1_700_000_000_000;
   const game = new Game(CreateDefaultSave(T0));
@@ -142,6 +147,22 @@ try {
     efficiency_rows.push(row);
   }
 
+  // 잠든 도우미에게 먹이 — 가장 짧은 먹이부터 (희귀·에픽은 아껴 둔다)
+  let feed_count = 0;
+  let sleep_sec = 0; // 도우미가 잠들어 있던 시간 합 (마리 × 초)
+  let last_visit_sec = 0;
+  function FeedSleeping() {
+    for (const h of HELPER_ORDER) {
+      if (!IsHelperAsleep(save, h)) {
+        continue;
+      }
+      const option = GetFeedOptions(save)[0];
+      if (option && game.FeedHelper(h, option.from, option.id).ok) {
+        feed_count++;
+      }
+    }
+  }
+
   let sold_gold = 0; // 상점에서 직접 판 골드 (넘친 반값 판매와 구분)
   const rows = [];
   let last_cp_earned = 0;
@@ -167,6 +188,17 @@ try {
       }
     }
     game.Update(now, STEP);
+    for (const h of HELPER_ORDER) {
+      if (IsHelperAsleep(save, h)) {
+        sleep_sec += STEP;
+      }
+    }
+    if (active || (VISIT_MIN > 0 && sim_sec - last_visit_sec >= VISIT_MIN * 60)) {
+      if (!active) {
+        last_visit_sec = sim_sec;
+      }
+      FeedSleeping();
+    }
     if (i % 4 === 0) {
       game.ClaimAlmanacReward(null, now);
       if (active) {
@@ -208,6 +240,7 @@ try {
         '가치배율': fs.value_mul.toFixed(2),
         가방: `${GetBagCount(save)}/${save.bagCapacity}`,
         '판매·넘침': `${Math.round(sold_gold)}·${Math.round(save.shopState.fish.total_sales + save.shopState.general.total_sales - sold_gold)}`,
+        '먹이·잠(분)': `${feed_count}·${Math.round(sleep_sec / 60)}`,
       });
       if ([5, 15, 30, 60, 120, 240, 480, 1440].includes(m)) {
         CheckEfficiency(m, per_min);
@@ -218,7 +251,7 @@ try {
     }
   }
 
-  console.log(`\n=== 밸런스 시뮬레이션 (적극 플레이 ${ACTIVE_MIN}분 → 이후 방치, 총 ${HOURS}시간, seed ${SEED}) ===\n`);
+  console.log(`\n=== 밸런스 시뮬레이션 (적극 플레이 ${ACTIVE_MIN}분 → 이후 방치${VISIT_MIN > 0 ? `·${VISIT_MIN}분마다 들러 먹이` : '·들르지 않음'}, 총 ${HOURS}시간, seed ${SEED}) ===\n`);
   console.table(rows);
   console.log('\n효율 점검 (다음 레벨: 수익 증가율 / 투자 회수 시간)');
   console.table(efficiency_rows);

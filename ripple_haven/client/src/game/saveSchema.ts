@@ -1,14 +1,16 @@
 import { GAME_CONFIG } from '../config/gameConfig';
-import { REMOVED_DECOR_REFUND } from '../config/balance';
-import type { AlmanacEntry, EventNoticeState, OfflineReport, PlacedDecor, SaveState, ShopRecord, ShopType, SpotPhase, SpotState, UpgradeId } from '../core/types';
+import { HELPER_ENERGY_BALANCE, REMOVED_DECOR_REFUND } from '../config/balance';
+import type { AlmanacEntry, EventNoticeState, HelperSpecies, HelperState, OfflineReport, PlacedDecor, SaveState, ShopRecord, ShopType, SpotPhase, SpotState, UpgradeId } from '../core/types';
 import { ALMANAC_MILESTONES } from '../data/almanac';
 import { DECOR_MAP } from '../data/decor';
+import { FEED_MAP, IsEdibleItem } from '../data/feeds';
 import { ITEM_MAP } from '../data/items';
 import { SHOP_TYPES, ShopForCategory } from '../data/stations';
 import { SPOT_DEFS } from '../data/spots';
 import { UPGRADE_DEFS } from '../data/upgrades';
 import { ALMANAC_REWARD_MAP, IsRewardReached } from './almanacSystem';
 import { BuildOccupancy, CheckPlacement } from './decorSystem';
+import { CreateDefaultSpotHelpers, CreateHelpers, HELPER_ORDER, IsHelperSpecies } from './helperSystem';
 import { CreateShopState, SyncBagCapacity } from './inventorySystem';
 import { CalcBagCapacity } from './upgradeSystem';
 import { CreateSpotState } from './spotSystem';
@@ -26,6 +28,8 @@ import { CreateSpotState } from './spotSystem';
  *   v7: 스시 식당 제거, 판매점을 생선가게·잡화점으로 → shopState{fish, general} / eventNotice(오늘의 이벤트 알림 확인)
  *       v6 의 판매 기록은 품목 분류에 따라 두 상점으로 나누고, 조리 중·완성된 스시 접시는 기본가로 골드 정산
  *       수령물은 골드 대신 가방으로. 기존 세이브는 빈 가방·식당 Lv.1 로 시작 (골드·도감·업그레이드는 유지)
+ *   v8: helpers(동물별 일하는 시간) / spot_helpers(스팟 → 동물 배정표) / feed_storage(먹이 보관함)
+ *       기존 세이브에서 자동이 켜져 있던 스팟의 동물은 기본 일하는 시간(3시간)을 받은 채로 시작 (바로 잠들지 않게)
  * 어떤 버전이 들어와도 MigrateSave 가 현재 버전 구조로 병합한다. 누락 필드는 기본값.
  */
 
@@ -53,6 +57,9 @@ export function CreateDefaultSave(now: number): SaveState {
     bagCapacity: CalcBagCapacity(0),
     shopState: CreateShopState(),
     eventNotice: { seen_date: '' },
+    helpers: CreateHelpers(),
+    spot_helpers: CreateDefaultSpotHelpers(),
+    feed_storage: {},
     created_at: now,
     last_saved_at: now,
   };
@@ -344,6 +351,75 @@ export function NormalizeOfflineReport(v: unknown, legacy: boolean = false): Off
 }
 
 /**
+ * 동물 도우미 (v8): 일하는 시간 · 배정표 · 먹이 보관함
+ * - helpers 가 없던 세이브(v7 이하)는 자동이 켜져 있던 스팟의 동물에게 기본 일하는 시간을 준다
+ * - 배정표는 올바른 동물이고 한 동물이 한 스팟에만 있을 때만 쓰고, 아니면 기본값
+ * - 먹이 보관함은 먹을 수 있는 아이템·보부상 사료만, 아이템 먹이는 용량까지만 남긴다
+ */
+function NormalizeHelpers(raw: RawSave, out: SaveState): void {
+  const raw_helpers = (raw as { helpers?: unknown }).helpers;
+  if (raw_helpers && typeof raw_helpers === 'object' && !Array.isArray(raw_helpers)) {
+    for (const h of HELPER_ORDER) {
+      const saved = (raw_helpers as Record<string, Partial<HelperState> | undefined>)[h];
+      if (!saved || typeof saved !== 'object') {
+        continue;
+      }
+      out.helpers[h] = {
+        work_left_sec: SafeNonNegative(saved.work_left_sec),
+        started: saved.started === true,
+        fed_count: Math.floor(SafeNonNegative(saved.fed_count)),
+      };
+    }
+  }
+
+  const raw_assign = (raw as { spot_helpers?: unknown }).spot_helpers;
+  if (raw_assign && typeof raw_assign === 'object' && !Array.isArray(raw_assign)) {
+    const used = new Set<HelperSpecies>();
+    const next: Record<string, HelperSpecies> = {};
+    let ok = true;
+    for (const def of SPOT_DEFS) {
+      const v = (raw_assign as Record<string, unknown>)[def.id];
+      const helper = IsHelperSpecies(v) ? v : def.helper;
+      if (used.has(helper)) {
+        ok = false;
+        break;
+      }
+      used.add(helper);
+      next[def.id] = helper;
+    }
+    if (ok) {
+      out.spot_helpers = next;
+    }
+  }
+
+  // v7 이하: 일하고 있던 동물은 기본 일하는 시간을 받은 상태로
+  if (!raw_helpers || typeof raw_helpers !== 'object') {
+    for (const def of SPOT_DEFS) {
+      if (out.spots[def.id]?.auto) {
+        const h = out.helpers[out.spot_helpers[def.id] ?? def.helper];
+        h.started = true;
+        h.work_left_sec = HELPER_ENERGY_BALANCE.start_sec;
+      }
+    }
+  }
+
+  let item_room = HELPER_ENERGY_BALANCE.storage_capacity;
+  for (const [id, count] of Object.entries(SafeCountMap((raw as { feed_storage?: unknown }).feed_storage))) {
+    let n = Math.floor(count);
+    if (n <= 0) {
+      continue;
+    }
+    if (FEED_MAP[id]) {
+      out.feed_storage[id] = n;
+    } else if (IsEdibleItem(id) && item_room > 0) {
+      n = Math.min(n, item_room);
+      item_room -= n;
+      out.feed_storage[id] = n;
+    }
+  }
+}
+
+/**
  * 임의의 원본(JSON.parse 결과)을 현재 버전 세이브로 변환한다.
  * - 새로 추가된 스팟/업그레이드/필드는 기본값으로 채움
  * - 삭제된 스팟·아이템·데코는 무시, 잘못된 값(NaN·음수·문자열)은 기본값으로 대체
@@ -418,6 +494,7 @@ export function MigrateSave(input: unknown, now: number): SaveState | null {
     out.spots.lumber.unlocked = true;
   }
   NormalizeDecor(raw, out);
+  NormalizeHelpers(raw, out);
   out.claimed_rewards = NormalizeClaimedRewards(raw, out, now);
   SyncBagCapacity(out); // 용량은 저장값이 아니라 「큰 가방」 레벨로 다시 계산 (조작·이전 값 무시)
   if (SafeNumber(raw.version, 1) === 6) {

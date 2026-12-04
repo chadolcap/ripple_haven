@@ -1,11 +1,13 @@
 import { GAME_CONFIG } from '../config/gameConfig';
 import { SPOT_RULES } from '../config/spotConfig';
-import type { SaveState, ShopType, SpotDef, SpotState, UpgradeId } from '../core/types';
+import type { HelperSpecies, SaveState, ShopType, SpotDef, SpotState, UpgradeId } from '../core/types';
 import { DECOR_MAP, DECOR_SELL_REFUND } from '../data/decor';
+import { FEED_MAP } from '../data/feeds';
 import { SPOT_DEFS, SPOT_MAP } from '../data/spots';
 import { ClaimAllRewards, ClaimReward, GetAlmanacProgress, type AlmanacReward } from './almanacSystem';
 import { GetSpotLuck } from './bonusSystem';
 import { CheckPlacement, CreateDecorUid, PLACE_FAIL_TEXT, type Rotation } from './decorSystem';
+import { AddFeedToStorage, ConsumeWork, FeedHelper, GetSpotHelper, IsHelperAsleep, MoveToBag, MoveToFeedStorage, StartHelperWork, type FeedFrom, type FeedResult } from './helperSystem';
 import { GetBagFree, SellAllAtShop, SellItems, SyncBagCapacity, type SellResult } from './inventorySystem';
 import { GrantItem, RollLoot } from './lootSystem';
 import { CreateDefaultSave } from './save';
@@ -27,7 +29,10 @@ export type GameEvent =
   | { type: 'toast'; text: string; tone: 'info' | 'warn' | 'good' }
   // 12차: 가방 · 생선가게 · 잡화점
   | { type: 'bag_full'; gold: number } // 가방이 가득 차 넘친 아이템을 할인가로 판매 (자주 나지 않게 간격을 둔다)
-  | { type: 'shop_sell'; shop: ShopType; gold: number; count: number; multiplier: number; event_bonus: number };
+  | { type: 'shop_sell'; shop: ShopType; gold: number; count: number; multiplier: number; event_bonus: number }
+  // 동물 도우미 일하는 시간 · 먹이 (2026-12-04)
+  | { type: 'helper_sleep'; helper: HelperSpecies; spot_id: string } // 일하는 시간을 다 써서 잠듦
+  | { type: 'helper_feed'; helper: HelperSpecies; id: string; work_sec: number }; // 먹이를 먹고 깨어남
 
 /** 동물 도우미 이름. icon 은 PNG 생성용 원본 이모지 (화면은 icons/ui/helper_{동물}.png 사용) */
 export const HELPER_NAME: Record<SpotDef['helper'], { name: string; icon: string }> = {
@@ -119,7 +124,7 @@ export class Game {
         break;
       }
       case 'COLLECTED':
-        if (this.Claim(def, st, now, false) && st.auto) {
+        if (this.Claim(def, st, now, false) && st.auto && !IsHelperAsleep(this.save, GetSpotHelper(this.save, id))) {
           StartSpot(st, def, this.save, now);
         }
         break;
@@ -165,7 +170,9 @@ export class Game {
       return;
     }
     st.auto = true;
-    if (st.phase === 'IDLE') {
+    const helper = GetSpotHelper(this.save, id);
+    StartHelperWork(this.save, helper); // 처음 일을 시작하는 동물은 기본 일하는 시간을 받는다
+    if (st.phase === 'IDLE' && !IsHelperAsleep(this.save, helper)) {
       StartSpot(st, def, this.save, now);
     }
     this.Emit({ type: 'helper', spot_id: id, on: true });
@@ -332,6 +339,39 @@ export class Game {
     return refund;
   }
 
+  // ── 동물 도우미 먹이 (2026-12-04) ──
+
+  /** 잠든 동물에게 먹이 1개 (보관함 또는 가방에서) */
+  FeedHelper(helper: HelperSpecies, from: FeedFrom, id: string): FeedResult {
+    const result = FeedHelper(this.save, helper, from, id);
+    if (result.ok) {
+      this.Emit({ type: 'helper_feed', helper, id, work_sec: result.work_sec });
+    } else if (result.reason === 'awake') {
+      this.Emit({ type: 'toast', text: '아직 깨어 있어요. 잠들면 먹이를 줄 수 있어요', tone: 'info' });
+    }
+    return result;
+  }
+
+  /** 보부상 사료 구매 → 먹이 보관함 (보부상이 머무는지는 main 이 확인한다) */
+  BuyFeed(feed_id: string): boolean {
+    const def = FEED_MAP[feed_id];
+    if (!def) {
+      return false;
+    }
+    if (this.save.gold < def.cost) {
+      this.Emit({ type: 'toast', text: '골드가 부족해요', tone: 'warn' });
+      return false;
+    }
+    this.save.gold -= def.cost;
+    AddFeedToStorage(this.save, feed_id, 1);
+    return true;
+  }
+
+  /** 가방 ↔ 먹이 보관함 옮기기. 실제로 옮긴 수를 돌려준다 */
+  MoveFeed(item_id: string, count: number, to: 'storage' | 'bag', now: number): number {
+    return to === 'storage' ? MoveToFeedStorage(this.save, item_id, count) : MoveToBag(this.save, item_id, count, now);
+  }
+
   Reset(now: number): void {
     this.ReplaceSave(CreateDefaultSave(now));
   }
@@ -373,6 +413,16 @@ export class Game {
         st.wait += step;
       }
       if (st.auto) {
+        // 동물이 일하는 동안만 일하는 시간이 줄고, 다 쓰면 잠들어 자동 수령·시작을 멈춘다 (진행 중인 회차는 그대로 끝난다)
+        const helper = GetSpotHelper(this.save, def.id);
+        StartHelperWork(this.save, helper);
+        if (IsHelperAsleep(this.save, helper)) {
+          continue;
+        }
+        if (ConsumeWork(this.save, helper, step)) {
+          this.Emit({ type: 'helper_sleep', helper, spot_id: def.id });
+          continue;
+        }
         if (st.phase === 'COLLECTED' && st.wait >= delay) {
           // 자동 수령 후 넘친 시간을 다음 회차로 넘겨 사이클이 끊기지 않게 한다
           const carry = st.wait - delay;
@@ -461,7 +511,9 @@ export class Game {
       const st = this.save.spots[def.id];
       if (st.unlocked && !st.auto) {
         st.auto = true;
-        if (st.phase === 'IDLE') {
+        const helper = GetSpotHelper(this.save, def.id);
+        StartHelperWork(this.save, helper);
+        if (st.phase === 'IDLE' && !IsHelperAsleep(this.save, helper)) {
           StartSpot(st, def, this.save, now);
         }
         this.Emit({ type: 'helper', spot_id: def.id, on: true });

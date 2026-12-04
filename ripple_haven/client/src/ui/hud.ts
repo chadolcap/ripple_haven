@@ -1,5 +1,5 @@
 import { GAME_CONFIG } from '../config/gameConfig';
-import type { BonusTarget, BonusType, ItemCategory, ItemDef, OfflineReport, Rarity, SaveState, ShopType, SpotKind, UpgradeId } from '../core/types';
+import type { BonusTarget, BonusType, DecorDef, HelperSpecies, ItemCategory, ItemDef, OfflineReport, Rarity, SaveState, ShopType, SpotKind, UpgradeId } from '../core/types';
 import { BAG_BALANCE } from '../config/balance';
 import { NPC_LINES, STATION_DEFS, STATION_MAP } from '../data/stations';
 import { GetBagCount, GetBagFree, GetBasePrice, GetItemShop, GetSellPrice, GetShopItems, GetShopValue } from '../game/inventorySystem';
@@ -9,6 +9,7 @@ import { GetOfflineCapHours } from '../game/offline';
 import { GetAutoBackupInfo, ReadCorruptOriginal } from '../game/save';
 import { ALMANAC_MILESTONES, ALMANAC_SETS } from '../data/almanac';
 import { BONUS_INFO, DECOR_DEFS, DECOR_SELL_REFUND } from '../data/decor';
+import { FEED_DEFS, IsEdibleItem } from '../data/feeds';
 import { ITEM_DEFS, ITEM_MAP, RARITY_INFO } from '../data/items';
 import { ITEM_CATEGORY_LABEL, SPOT_DEFS, SPOT_KIND_INFO, SPOT_MAP } from '../data/spots';
 import { UPGRADE_DEFS } from '../data/upgrades';
@@ -28,6 +29,21 @@ import {
 import { GetDropChances } from '../game/lootSystem';
 import { DescribeBonus, DescribeDecorBonus, GetBonusBreakdown, GetBonuses, GetFinalStats, GetSpotLuck, GetSpotValueMul, SumBonuses } from '../game/bonusSystem';
 import { GetFootprintSize, type DecorEditState } from '../game/decorSystem';
+import {
+  CountEdibleInBag,
+  CountSleepingHelpers,
+  GetFeedOptions,
+  GetFeedStorageFree,
+  GetFeedStorageItemCount,
+  GetHelperSpot,
+  GetHelperState,
+  GetItemFeedSec,
+  GetSpotHelper,
+  HELPER_ORDER,
+  IsHelperAsleep,
+  type FeedFrom,
+} from '../game/helperSystem';
+import { HELPER_ENERGY_BALANCE } from '../config/balance';
 import { HELPER_NAME, type Game } from '../game/game';
 import { DecorSpriteId, HelperIconUrl, ItemIconUrl, SpriteUrl, UiIconUrl, UpgradeIconUrl } from '../render/assets';
 import { GetSpotDuration, GetSpotProgress, GetSpotRemainingSec } from '../game/spotSystem';
@@ -74,6 +90,10 @@ export interface HudCallbacks {
   // 거북이 보부상 (2026-12-03)
   OnPeddlerBuy(decor_id: string): void; // 장식 구매 → 보관함
   GetPeddlerRemainSec(): number; // 보부상이 떠나기까지 남은 초 (표시용)
+  // 동물 도우미 일하는 시간 · 먹이 (2026-12-04)
+  OnFeedHelper(helper: HelperSpecies, from: FeedFrom, id: string): void; // 잠든 동물에게 먹이 1개
+  OnBuyFeed(feed_id: string): void; // 보부상 사료 구매 → 먹이 보관함
+  OnMoveFeed(item_id: string, count: number, to: 'storage' | 'bag'): void; // 가방 ↔ 먹이 보관함
 }
 
 /** 거북이 보부상 대사 */
@@ -103,7 +123,7 @@ const CATEGORY_KIND: Record<ItemCategory, SpotKind> = {
   wood: 'chopping',
 };
 
-type PanelId = 'upgrade' | 'bag';
+type PanelId = 'upgrade' | 'bag' | 'helper';
 
 interface ModalButton {
   label: string;
@@ -155,6 +175,7 @@ export class Hud {
   private card_key = '';
   private drawer_key = '';
   private decor_key = '';
+  private decor_tab: 'func' | 'deco' = 'func'; // 꾸미기 창 분류 탭 — 기능형(보너스) / 장식형(보부상 장식 전용)
   private last_tick = 0;
   private modal_handler: ((action: string) => boolean | void) | null = null;
   private decor_state: DecorEditState | null = null;
@@ -163,6 +184,7 @@ export class Hud {
   private almanac_scroll = 0; // 상세 → 도감 복귀 시 스크롤 위치
   private last_badge_key = ''; // 도감 배지 상태 (변경 시에만 DOM 갱신)
   private last_bag_badge = ''; // 가방 배지 상태
+  private last_helper_badge = ''; // 도우미 배지 상태 (잠든 동물 수)
   private station_open: ShopType | null = null; // 열린 상점 모달
   private station_key = ''; // 상점 모달 내용 상태 (바뀌면 다시 그림)
   private station_line = ''; // 주인 대사
@@ -197,12 +219,20 @@ export class Hud {
         return;
       }
       const d = btn.dataset;
-      if (d.decorBuy) {
+      if (d.decorTab) {
+        this.decor_tab = d.decorTab === 'deco' ? 'deco' : 'func';
+        this.decor_key = '';
+      } else if (d.decorBuy) {
         this.cb.OnDecorPick(d.decorBuy, true);
       } else if (d.decorPlace) {
         this.cb.OnDecorPick(d.decorPlace, false);
       } else if (d.decorSell) {
-        this.cb.OnDecorSell(d.decorSell);
+        const sell_def = DECOR_DEFS.find((def) => def.id === d.decorSell);
+        if (sell_def?.peddler) {
+          this.ShowDecorSellConfirm(sell_def); // 장식형은 보부상이 올 때만 다시 살 수 있어 한 번 더 묻는다
+        } else {
+          this.cb.OnDecorSell(d.decorSell);
+        }
       } else {
         switch (d.decorAction) {
           case 'rotate':
@@ -247,6 +277,9 @@ export class Hud {
         this.cb.OnUnlockSpot(id);
       } else if (btn.dataset.action === 'auto') {
         this.cb.OnToggleAuto(id);
+      } else if (btn.dataset.action === 'feed') {
+        this.ShowFeedModal(GetSpotHelper(this.game.save, id));
+        return;
       } else if (btn.dataset.action === 'close') {
         this.cb.OnCloseSpotCard();
       }
@@ -265,6 +298,15 @@ export class Hud {
       } else if (btn.dataset.upgrade) {
         this.cb.OnBuyUpgrade(btn.dataset.upgrade as UpgradeId);
         this.Refresh();
+      } else if (btn.dataset.feedMove) {
+        // 가방 ↔ 먹이 보관함 (전부 = 옮길 수 있는 만큼)
+        const count = btn.dataset.count === 'all' ? Number.MAX_SAFE_INTEGER : 1;
+        this.cb.OnMoveFeed(btn.dataset.feedMove, count, btn.dataset.to === 'bag' ? 'bag' : 'storage');
+        this.Refresh();
+      } else if (btn.dataset.feedHelper) {
+        this.ShowFeedModal(btn.dataset.feedHelper as HelperSpecies);
+      } else if (btn.dataset.openPanel) {
+        this.TogglePanel(btn.dataset.openPanel as PanelId);
       }
     });
 
@@ -335,6 +377,7 @@ export class Hud {
     this.UpdateDecorBar();
     this.UpdateAlmanacBadge();
     this.UpdateBagBadge();
+    this.UpdateHelperBadge();
     this.UpdateStationModal();
     this.UpdatePeddlerModal();
   }
@@ -383,6 +426,11 @@ export class Hud {
     this.ShowModal(UiIconUrl('turtle'), '거북이 보부상', this.RenderPeddler(), [{ label: '닫기', action: 'close', tone: 'primary' }], (action) => {
       if (action.startsWith('buy:')) {
         this.cb.OnPeddlerBuy(action.slice(4));
+        this.decor_tab = 'deco'; // 다음에 꾸미기 창을 열면 산 장식이 있는 「장식형」 탭부터 보여 준다
+        return false;
+      }
+      if (action.startsWith('feed:')) {
+        this.cb.OnBuyFeed(action.slice(5));
         return false;
       }
     }, 'modal-wide peddler-modal');
@@ -416,7 +464,12 @@ export class Hud {
       return;
     }
     const save = this.game.save;
-    const key = [...DECOR_DEFS.filter((d) => d.peddler).map((d) => `${save.gold >= d.cost}:${save.decor_inventory[d.id] ?? 0}`), save.placed_decorations.length, this.peddler_line].join('|');
+    const key = [
+      ...DECOR_DEFS.filter((d) => d.peddler).map((d) => `${save.gold >= d.cost}:${save.decor_inventory[d.id] ?? 0}`),
+      ...FEED_DEFS.map((f) => `${save.gold >= f.cost}:${save.feed_storage[f.id] ?? 0}`),
+      save.placed_decorations.length,
+      this.peddler_line,
+    ].join('|');
     if (key !== this.peddler_key) {
       this.peddler_key = key;
       const body = this.el_modal.querySelector<HTMLDivElement>('.modal-body');
@@ -454,10 +507,25 @@ export class Hud {
           </span>
         </li>`;
     }).join('');
+    // 2026-12-04: 동물 도우미 먹이 — 산 사료는 먹이 보관함으로
+    const feed_rows = FEED_DEFS.map((f) => {
+      const have = save.feed_storage[f.id] ?? 0;
+      return `
+        <li class="shop-row peddler-row">
+          <span class="peddler-thumb">${Img(UiIconUrl(f.icon))}</span>
+          <span class="shop-name"><b>${EscapeHtml(f.name)}</b><small>먹이면 ${FormatDuration(f.work_sec)} 일해요${have > 0 ? ` · 보관함 ${have}` : ''}</small><small class="muted">${EscapeHtml(f.desc)}</small></span>
+          <span class="shop-btns">
+            <button class="btn btn-buy mini" data-modal-action="feed:${f.id}" ${save.gold >= f.cost ? '' : 'disabled'}>${Img(UiIconUrl('coin'))} ${FormatNumber(f.cost)}</button>
+          </span>
+        </li>`;
+    }).join('');
     const remain = Math.max(0, Math.ceil(this.cb.GetPeddlerRemainSec()));
     return `${npc}
+      <h4 class="peddler-sec">${Img(UiIconUrl('feed'))} 도우미 먹이</h4>
+      <ul class="item-list shop-list">${feed_rows}</ul>
+      <h4 class="peddler-sec">${Img(UiIconUrl('decor'))} 장식</h4>
       <ul class="item-list shop-list">${rows}</ul>
-      <p class="muted small">산 장식은 꾸미기 보관함에 들어가요. 꾸미기에서 꺼내 섬에 배치하세요. 보너스 없는 장식 전용 아이템이에요.<br>보부상은 가끔 바다에서 찾아와요 · <span data-role="peddler-remain">${FormatRemain(remain)}</span> 뒤 떠나요</p>`;
+      <p class="muted small">사료는 「도우미」 메뉴의 먹이 보관함에 들어가요. 잠든 도우미에게 주면 가장 오래 일해요.<br>산 장식은 꾸미기 보관함에 들어가요. 꾸미기에서 꺼내 섬에 배치하세요. 보너스 없는 장식 전용 아이템이에요.<br>보부상은 가끔 바다에서 찾아와요 · <span data-role="peddler-remain">${FormatRemain(remain)}</span> 뒤 떠나요</p>`;
   }
 
   /** 열린 상점 모달 (없으면 null) — 이벤트 시작·종료 때 내용을 다시 그리기 위함 */
@@ -693,6 +761,67 @@ export class Hud {
   /** 어떤 모달이든 열려 있는지 (입장 알림을 오프라인 보상 뒤로 미룰 때) */
   IsModalOpen(): boolean {
     return this.el_modal.childElementCount > 0;
+  }
+
+  // ── 동물 도우미 일하는 시간 · 먹이 (2026-12-04) ──
+
+  /** 하단 「도우미」 버튼 배지: 잠든 동물 수 */
+  private UpdateHelperBadge(): void {
+    const sleeping = CountSleepingHelpers(this.game.save);
+    const key = String(sleeping);
+    if (key === this.last_helper_badge) {
+      return;
+    }
+    this.last_helper_badge = key;
+    const btn = this.el_nav.querySelector<HTMLButtonElement>('button[data-panel="helper"]');
+    if (!btn) {
+      return;
+    }
+    let badge = btn.querySelector<HTMLSpanElement>('.nav-badge');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'nav-badge helper-sleep';
+      btn.appendChild(badge);
+    }
+    badge.hidden = sleeping <= 0;
+    badge.textContent = `${sleeping}`;
+  }
+
+  /** 잠든 동물에게 먹이 주기 창 — 먹이 보관함 먼저, 그 아래 가방에서. 각각 일하는 시간 순서 */
+  ShowFeedModal(helper: HelperSpecies): void {
+    const save = this.game.save;
+    const name = HELPER_NAME[helper].name;
+    if (!IsHelperAsleep(save, helper)) {
+      this.ShowToast(`${name}는 아직 일하는 중이에요. 잠들면 먹이를 줄 수 있어요`, 'info', { icon: HelperIconUrl(helper) });
+      return;
+    }
+    const options = GetFeedOptions(save);
+    const row = (o: (typeof options)[number]) => {
+      const icon = o.rarity ? ItemIconUrl(o.id) : UiIconUrl(FEED_DEFS.find((f) => f.id === o.id)?.icon ?? 'feed');
+      const color = o.rarity ? RARITY_INFO[o.rarity].color : '#e2a23b';
+      const grade = o.rarity ? RARITY_INFO[o.rarity].label : '보부상';
+      return `
+        <li class="shop-row feed-row">
+          <span class="feed-icon" style="border-color:${color}">${Img(icon)}</span>
+          <span class="shop-name"><b>${EscapeHtml(o.name)}</b><small>${grade} · 보유 ${FormatNumber(o.count)}</small></span>
+          <span class="shop-btns"><button class="btn btn-primary mini" data-modal-action="feed:${o.from}:${o.id}">+${FormatDuration(o.work_sec)}</button></span>
+        </li>`;
+    };
+    const storage = options.filter((o) => o.from === 'storage').map(row).join('');
+    const bag = options.filter((o) => o.from === 'bag').map(row).join('');
+    const body = options.length === 0
+      ? `<p>먹이로 줄 수 있는 게 없어요.<br><small class="muted">물고기·들꽃·도토리·버섯 같은 아이템이나 보부상 특제 사료를 먹어요. 나무 부두와 꽃 덤불에서 바로 구할 수 있어요.</small></p>`
+      : `
+        <p class="muted small">${Img(HelperIconUrl(helper))} ${name}가 잠들었어요. 먹이 하나를 고르면 바로 깨어나 그만큼 일해요.</p>
+        ${storage ? `<h4 class="peddler-sec">${Img(UiIconUrl('feed'))} 먹이 보관함</h4><ul class="item-list shop-list">${storage}</ul>` : ''}
+        ${bag ? `<h4 class="peddler-sec">${Img(UiIconUrl('bag'))} 가방에서</h4><ul class="item-list shop-list">${bag}</ul>` : ''}`;
+    this.ShowModal(UiIconUrl('feed'), `${name}에게 먹이 주기`, body, [{ label: '닫기', action: 'close', tone: 'plain' }], (action) => {
+      if (action.startsWith('feed:')) {
+        const [, from, id] = action.split(':');
+        this.cb.OnFeedHelper(helper, from === 'bag' ? 'bag' : 'storage', id);
+        this.Refresh();
+      }
+    }, 'modal-wide feed-modal');
   }
 
   /** 하단 「가방」 버튼 배지: 80% 이상이면 주황, 가득 차면 빨강 「가득」 */
@@ -1173,6 +1302,26 @@ export class Hud {
     });
   }
 
+  /** 장식형(보부상) 꾸미기 판매 확인 — 보관함의 1개를 판다 */
+  private ShowDecorSellConfirm(def: DecorDef): void {
+    const refund = Math.floor(def.cost * DECOR_SELL_REFUND);
+    const body = `
+      <p class="decor-sell-confirm">
+        <img class="decor-sell-thumb" src="${SpriteUrl(DecorSpriteId(def.id))}" alt="" draggable="false"><br>
+        <b>${EscapeHtml(def.name)}</b> 1개를 <b>${Img(UiIconUrl('coin'))} ${FormatNumber(refund)}</b>에 팔까요?<br>
+        <small>장식형 아이템은 거북이 보부상이 찾아왔을 때만 다시 살 수 있어요.</small>
+      </p>`;
+    this.ShowModal(UiIconUrl('turtle'), '장식 판매', body, [
+      { label: '취소', action: 'cancel', tone: 'plain' },
+      { label: '판매', action: 'confirm', tone: 'danger' },
+    ], (action) => {
+      if (action === 'confirm') {
+        this.cb.OnDecorSell(def.id);
+        this.RefreshDecor();
+      }
+    });
+  }
+
   private ShowResetConfirm(): void {
     this.ShowModal(UiIconUrl('warning'), '데이터 초기화', '<p>골드, 업그레이드, 도감 기록이 모두 사라져요.<br>정말 처음부터 시작할까요?<br><small>초기화 직전 데이터는 자동 백업에 보관되어, 설정에서 되돌릴 수 있어요.</small></p>', [
       { label: '취소', action: 'cancel', tone: 'plain' },
@@ -1450,6 +1599,7 @@ export class Hud {
       DECOR_DEFS.map((d) => (save.gold >= d.cost ? 1 : 0)).join(''),
       JSON.stringify(save.decor_inventory),
       save.placed_decorations.length,
+      this.decor_tab,
     ].join('|');
     if (key === this.decor_key) {
       return;
@@ -1464,7 +1614,14 @@ export class Hud {
         <div class="decor-btns"><button class="btn btn-primary" data-decor-action="done">완료</button></div>`;
 
     // 거북이 보부상 장식은 여기서 살 수 없다 — 보관함에 있거나 섬에 놓인 것만 보여 준다
-    const cards = DECOR_DEFS.filter((def) => !def.peddler || (save.decor_inventory[def.id] ?? 0) > 0 || save.placed_decorations.some((p) => p.decor_id === def.id)).map((def) => {
+    const visible = DECOR_DEFS.filter((def) => !def.peddler || (save.decor_inventory[def.id] ?? 0) > 0 || save.placed_decorations.some((p) => p.decor_id === def.id));
+    // 분류 탭: 기능형 = 보너스가 있는 기존 꾸미기, 장식형 = 보부상에게 산 장식 전용
+    const func_defs = visible.filter((def) => !def.peddler);
+    const deco_defs = visible.filter((def) => def.peddler);
+    const tabs = ([['func', '기능형', func_defs.length], ['deco', '장식형', deco_defs.length]] as const)
+      .map(([tab, label, count]) => `<button class="alm-tab ${tab === this.decor_tab ? 'active' : ''}" data-decor-tab="${tab}">${label} <small>${count}</small></button>`)
+      .join('');
+    const cards = (this.decor_tab === 'deco' ? deco_defs : func_defs).map((def) => {
       const owned = save.decor_inventory[def.id] ?? 0;
       const placed = save.placed_decorations.filter((p) => p.decor_id === def.id).length;
       const size = GetFootprintSize(def, 0);
@@ -1483,11 +1640,15 @@ export class Hud {
           ${action}
         </div>`;
     }).join('');
+    const empty = this.decor_tab === 'deco'
+      ? `<p class="decor-empty muted small">${Img(UiIconUrl('turtle'))} 아직 장식이 없어요. 거북이 보부상이 바다에서 찾아오면 장식을 살 수 있어요.</p>`
+      : '';
 
     this.el_decor.innerHTML = `
       <div class="decor-head">${head}</div>
       <div class="decor-bonus">${this.BonusSummaryHtml()}</div>
-      <div class="decor-list">${cards}</div>`;
+      <div class="alm-tabs decor-tabs">${tabs}</div>
+      <div class="decor-list">${cards || empty}</div>`;
   }
 
   private TogglePanel(panel: PanelId | null): void {
@@ -1516,11 +1677,14 @@ export class Hud {
     const save = this.game.save;
     const usage = this.game.GetAutoUsage();
     const affordable = save.gold >= def.unlock_cost;
-    const key = [id, st.phase, st.unlocked, st.auto, usage.used, usage.total, affordable, st.pending_item_id].join('|');
+    const helper_id = GetSpotHelper(save, id); // 2026-12-04: 스팟 → 동물 배정표
+    const helper_state = GetHelperState(save, helper_id);
+    const asleep = IsHelperAsleep(save, helper_id);
+    const key = [id, st.phase, st.unlocked, st.auto, usage.used, usage.total, affordable, st.pending_item_id, helper_id, asleep, helper_state.started].join('|');
 
     if (key !== this.card_key) {
       this.card_key = key;
-      const helper = HELPER_NAME[def.helper];
+      const helper = HELPER_NAME[helper_id];
       const kind_label = SPOT_KIND_INFO[def.kind].spot_label;
       const loot = def.loot_table
         .map((entry) => {
@@ -1538,9 +1702,14 @@ export class Hud {
         const can_assign = st.auto || usage.used < usage.total;
         action_html = `
           <button class="btn ${st.auto ? 'btn-auto-on' : 'btn-plain'} wide" data-action="auto" ${can_assign ? '' : 'disabled'}>
-            ${Img(HelperIconUrl(def.helper))} ${st.auto ? `${helper.name} 도우미 일하는 중 (해제)` : `${helper.name} 도우미 배치`}
+            ${Img(HelperIconUrl(helper_id))} ${st.auto ? (asleep ? `${helper.name} 도우미 잠듦 (해제)` : `${helper.name} 도우미 일하는 중 (해제)`) : `${helper.name} 도우미 배치`}
           </button>
-          <div class="slot-info">자동 슬롯 ${usage.used}/${usage.total}${usage.total === 0 ? ' · 「동물 도우미」 업그레이드 필요' : ''}</div>`;
+          <div class="slot-info">자동 슬롯 ${usage.used}/${usage.total}${usage.total === 0 ? ' · 「동물 도우미」 업그레이드 필요' : ''}</div>
+          ${asleep
+            ? `<div class="helper-line asleep">${Img(UiIconUrl('sleep'))} <span>${helper.name}가 잠들었어요</span><button class="btn btn-primary mini" data-action="feed">${Img(UiIconUrl('feed'))} 먹이 주기</button></div>`
+            : helper_state.started
+              ? `<div class="helper-line">${Img(HelperIconUrl(helper_id))} <span>${helper.name} · 남은 일하는 시간 <b data-role="work-left"></b></span></div>`
+              : `<div class="helper-line muted">${Img(HelperIconUrl(helper_id))} <span>처음 일하면 ${FormatDuration(HELPER_ENERGY_BALANCE.start_sec)} 일하고 잠들어요</span></div>`}`;
       }
 
       const pending = st.pending_item_id ? ITEM_MAP[st.pending_item_id] : null;
@@ -1563,7 +1732,7 @@ export class Hud {
         </div>
         <div class="card-status">
           <span class="phase phase-${st.unlocked ? st.phase.toLowerCase() : 'locked'}">${st.unlocked ? PHASE_LABEL[st.phase] : '잠김'}</span>
-          ${st.auto && st.unlocked ? `<span class="phase phase-auto">${Img(HelperIconUrl(def.helper))} 자동</span>` : ''}
+          ${st.auto && st.unlocked ? `<span class="phase phase-auto ${asleep ? 'asleep' : ''}">${Img(HelperIconUrl(helper_id))} ${asleep ? '잠듦' : '자동'}</span>` : ''}
           <span class="status-text">${status_text}</span>
           <span class="remain" data-role="remain"></span>
         </div>
@@ -1581,6 +1750,91 @@ export class Hud {
     if (remain) {
       remain.textContent = st.phase === 'WORKING' ? `${GetSpotRemainingSec(st).toFixed(1)}s / ${st.duration.toFixed(1)}s` : '';
     }
+    const work_left = this.el_card.querySelector<HTMLElement>('[data-role="work-left"]');
+    if (work_left) {
+      work_left.textContent = FormatDuration(helper_state.work_left_sec);
+    }
+  }
+
+  /** 「도우미」 패널 — 동물 7마리 상태 + 먹이 보관함. 목록은 상태가 바뀔 때만, 남은 시간 글자는 매 틱 */
+  private UpdateHelperPanel(): void {
+    const save = this.game.save;
+    const key = 'helper|' + HELPER_ORDER.map((h) => {
+      const hs = GetHelperState(save, h);
+      const spot = GetHelperSpot(save, h);
+      const st = spot ? save.spots[spot] : null;
+      return `${h}:${hs.started}:${hs.work_left_sec <= 0}:${spot}:${st?.unlocked}:${st?.auto}`;
+    }).join(',') + '|' + Object.entries(save.feed_storage).map(([k, v]) => `${k}:${v}`).join(',') + `|${CountEdibleInBag(save)}|${this.game.GetBagFree() > 0}`;
+    if (key === this.drawer_key) {
+      this.el_drawer_body.querySelectorAll<HTMLElement>('[data-helper-left]').forEach((el) => {
+        el.textContent = FormatDuration(GetHelperState(save, el.dataset.helperLeft as HelperSpecies).work_left_sec);
+      });
+      return;
+    }
+    this.drawer_key = key;
+    const sleeping = CountSleepingHelpers(save);
+    this.el_drawer_title.innerHTML = `${Img(UiIconUrl('helper'))} 동물 도우미${sleeping > 0 ? ` · 잠듦 ${sleeping}` : ''}`;
+
+    const rows = HELPER_ORDER.map((h) => {
+      const info = HELPER_NAME[h];
+      const hs = GetHelperState(save, h);
+      const spot_id = GetHelperSpot(save, h);
+      const spot = spot_id ? SPOT_MAP[spot_id] : null;
+      const st = spot_id ? save.spots[spot_id] : null;
+      let status = '';
+      let action = '';
+      if (!spot || !st?.unlocked) {
+        status = `<span class="muted">${spot ? `${EscapeHtml(spot.name)}을(를) 열면 만날 수 있어요` : '배치된 곳이 없어요'}</span>`;
+      } else if (IsHelperAsleep(save, h)) {
+        status = `${Img(UiIconUrl('sleep'))} <b>잠들었어요</b> · ${EscapeHtml(spot.name)}`;
+        action = `<button class="btn btn-primary mini" data-feed-helper="${h}">${Img(UiIconUrl('feed'))} 먹이 주기</button>`;
+      } else if (st.auto && hs.started) {
+        status = `${EscapeHtml(spot.name)}에서 일하는 중 · 남은 <b data-helper-left="${h}">${FormatDuration(hs.work_left_sec)}</b>`;
+      } else if (hs.started) {
+        status = `쉬는 중 · 남은 <b data-helper-left="${h}">${FormatDuration(hs.work_left_sec)}</b> <span class="muted">(${EscapeHtml(spot.name)} 자동을 켜면 일해요)</span>`;
+      } else {
+        status = `<span class="muted">${EscapeHtml(spot.name)} · 아직 일한 적 없어요 (처음 ${FormatDuration(HELPER_ENERGY_BALANCE.start_sec)})</span>`;
+      }
+      return `
+        <div class="helper-row ${IsHelperAsleep(save, h) ? 'asleep' : ''}">
+          <span class="helper-face">${Img(HelperIconUrl(h))}</span>
+          <div class="helper-info"><div class="helper-name">${info.name}</div><div class="helper-status">${status}</div></div>
+          ${action}
+        </div>`;
+    }).join('');
+
+    // 먹이 보관함: 보부상 사료 → 아이템 먹이(일하는 시간 순서)
+    const bag_free = this.game.GetBagFree();
+    const feed_rows = FEED_DEFS.filter((f) => (save.feed_storage[f.id] ?? 0) > 0).map((f) => `
+        <div class="feed-store-row">
+          <span class="feed-icon" style="border-color:#e2a23b">${Img(UiIconUrl(f.icon))}</span>
+          <div class="helper-info"><div class="helper-name">${EscapeHtml(f.name)} ×${FormatNumber(save.feed_storage[f.id])}</div><div class="helper-status">보부상 · +${FormatDuration(f.work_sec)}</div></div>
+        </div>`).join('');
+    const item_rows = ITEM_DEFS.filter((i) => (save.feed_storage[i.id] ?? 0) > 0)
+      .sort((a, b) => GetItemFeedSec(a.id) - GetItemFeedSec(b.id))
+      .map((item) => {
+        const n = save.feed_storage[item.id];
+        const rarity = RARITY_INFO[item.rarity];
+        return `
+        <div class="feed-store-row">
+          <span class="feed-icon" style="border-color:${rarity.color}">${Img(ItemIconUrl(item.id))}</span>
+          <div class="helper-info"><div class="helper-name">${EscapeHtml(item.name)} ×${FormatNumber(n)}</div><div class="helper-status">${rarity.label} · +${FormatDuration(GetItemFeedSec(item.id))}</div></div>
+          <span class="feed-move-btns">
+            <button class="btn btn-plain mini" data-feed-move="${item.id}" data-to="bag" data-count="1" ${bag_free > 0 ? '' : 'disabled'}>가방으로</button>
+            <button class="btn btn-plain mini" data-feed-move="${item.id}" data-to="bag" data-count="all" ${bag_free > 0 && n > 1 ? '' : 'disabled'}>전부</button>
+          </span>
+        </div>`;
+      }).join('');
+    const edible_in_bag = CountEdibleInBag(save);
+    const used = GetFeedStorageItemCount(save);
+    this.el_drawer_body.innerHTML = `
+      <div class="helper-list">${rows}</div>
+      <h3 class="bag-title">${Img(UiIconUrl('feed'))} 먹이 보관함 <small>${used}/${HELPER_ENERGY_BALANCE.storage_capacity}</small></h3>
+      ${feed_rows || item_rows ? `<div class="feed-store">${feed_rows}${item_rows}</div>` : '<p class="muted small">비어 있어요. 가방에서 먹이로 쓸 아이템을 옮겨 두거나, 거북이 보부상에게 사료를 사 보세요.</p>'}
+      ${edible_in_bag > 0 ? `<div class="feed-hint">${Img(UiIconUrl('bag'))} 가방에 먹이로 쓸 수 있는 아이템 ${FormatNumber(edible_in_bag)}개 <button class="btn btn-plain mini" data-open-panel="bag">가방 열기</button></div>` : ''}
+      ${bag_free <= 0 && item_rows ? '<p class="muted small">가방이 가득 차서 가방으로 보낼 수 없어요.</p>' : ''}
+      <p class="muted small">도우미는 일하는 시간을 다 쓰면 잠들어요. 잠든 도우미에게 먹이를 하나 주면 깨어나요.<br>
+        일반 ${FormatDuration(HELPER_ENERGY_BALANCE.feed_sec.common ?? 0)} · 희귀 ${FormatDuration(HELPER_ENERGY_BALANCE.feed_sec.rare ?? 0)} · 에픽 ${FormatDuration(HELPER_ENERGY_BALANCE.feed_sec.epic ?? 0)} · 보부상 사료 ${FormatDuration(FEED_DEFS[0]?.work_sec ?? 0)}. 보관함에 옮겨 둔 먹이는 상점에서 팔리지 않아요.</p>`;
   }
 
   private UpdateDrawer(): void {
@@ -1631,10 +1885,13 @@ export class Hud {
         </div>
         <div class="up-summary">${Img(UiIconUrl('trophy'))} 현재 적용 중인 총 보너스</div>
         ${this.TotalStatsHtml()}`;
+    } else if (this.open_panel === 'helper') {
+      this.UpdateHelperPanel();
     } else {
       // 12차: 가방 재고를 상점별로 (수량 · 지금 단가 · 예상 총액) + 상점 바로가기. 이벤트 중이면 단가에 배율 반영
       const status = { fish: this.cb.GetShopStatus('fish'), general: this.cb.GetShopStatus('general') };
-      const key = 'bag|' + Object.entries(save.inventory).map(([k, v]) => `${k}:${v}`).join(',') + `|${save.bagCapacity}|${save.upgrades.value}|${status.fish.multiplier}|${status.general.multiplier}`;
+      const feed_free = GetFeedStorageFree(save);
+      const key = 'bag|' + Object.entries(save.inventory).map(([k, v]) => `${k}:${v}`).join(',') + `|${save.bagCapacity}|${save.upgrades.value}|${status.fish.multiplier}|${status.general.multiplier}|${feed_free}`;
       if (key === this.drawer_key) {
         return;
       }
@@ -1656,6 +1913,12 @@ export class Hud {
                 <div class="bag-name">${EscapeHtml(item.name)}</div>
                 <div class="bag-count">×${FormatNumber(n)}</div>
                 <div class="bag-price ${st.multiplier > 1 ? 'event' : ''}">${Img(UiIconUrl('coin'))}${FormatNumber(price)}</div>
+                ${IsEdibleItem(item.id)
+                  ? `<div class="bag-feed" title="도우미 먹이 보관함으로 옮겨요 (+${FormatDuration(GetItemFeedSec(item.id))})">
+                      <button data-feed-move="${item.id}" data-to="storage" data-count="1" ${feed_free > 0 ? '' : 'disabled'}>${Img(UiIconUrl('feed'))}먹이로</button>
+                      <button data-feed-move="${item.id}" data-to="storage" data-count="all" ${feed_free > 0 && n > 1 ? '' : 'disabled'}>전부</button>
+                    </div>`
+                  : ''}
               </div>`;
           })
           .join('');

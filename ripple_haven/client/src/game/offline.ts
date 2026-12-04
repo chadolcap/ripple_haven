@@ -3,6 +3,7 @@ import type { OfflineReport, SaveState } from '../core/types';
 import { SPOT_DEFS } from '../data/spots';
 import { RecordAcquire } from './almanacSystem';
 import { GetFinalStats, GetSpotLuck } from './bonusSystem';
+import { ConsumeWork, GetHelperState, GetSpotHelper, IsHelperAsleep, StartHelperWork } from './helperSystem';
 import { AddToBag, GetBasePrice } from './inventorySystem';
 import { RollLoot } from './lootSystem';
 import { GetSpotDuration, StartSpot } from './spotSystem';
@@ -16,6 +17,8 @@ import { GetAutoDelaySec } from './upgradeSystem';
  *
  * 12차: 도우미가 모은 아이템은 「받기」 때 가방으로 들어간다 (넘치면 평소 단가 50%로 판매).
  *       판매는 플레이어가 생선가게·잡화점에서 직접 한다 (이벤트 타임에 맞춰 팔 수 있게 자동 판매하지 않는다)
+ * 2026-12-04: 동물 도우미의 일하는 시간도 오프라인 동안 줄어든다.
+ *       스팟마다 인정 시간 = min(오프라인 상한, 그 스팟 동물의 남은 일하는 시간). 다 쓰면 잠든 채로 돌아온다
  */
 
 function AddCount(map: Record<string, number>, id: string, count: number): void {
@@ -107,8 +110,13 @@ export function ComputeOfflineProgress(save: SaveState, now: number): OfflineRes
     if (!st || !st.unlocked) {
       continue;
     }
+    const helper = GetSpotHelper(save, def.id);
+    if (st.auto) {
+      StartHelperWork(save, helper);
+    }
+    const asleep = st.auto && IsHelperAsleep(save, helper);
     // 수동으로 시작해 둔 스팟: 자리를 비운 동안 진행되어 완료되면 수령 대기 상태로 (자동 반복은 없음)
-    if (!st.auto || !Number.isFinite(delay_sec)) {
+    if (!st.auto || asleep || !Number.isFinite(delay_sec)) {
       if (st.phase === 'WORKING') {
         st.elapsed += capped_sec;
         if (st.elapsed >= st.duration) {
@@ -133,8 +141,12 @@ export function ComputeOfflineProgress(save: SaveState, now: number): OfflineRes
       Add(st.pending_item_id, 1);
     }
 
+    // 그 동물이 일할 수 있는 만큼만 인정하고, 인정한 시간만큼 일하는 시간을 줄인다
+    const work_sec = Math.min(capped_sec, GetHelperState(save, helper).work_left_sec);
+    const fell_asleep = ConsumeWork(save, helper, work_sec);
+    const spot_effective_sec = work_sec * cfg.efficiency;
     const cycle_sec = GetSpotDuration(def, save) + delay_sec;
-    const cycles = cycle_sec > 0 ? Math.floor(effective_sec / cycle_sec) : 0;
+    const cycles = cycle_sec > 0 ? Math.floor(spot_effective_sec / cycle_sec) : 0;
     if (cycles > 0) {
       const rolls = Math.min(cycles, cfg.simulate_cap);
       const scale = cycles / rolls;
@@ -148,8 +160,16 @@ export function ComputeOfflineProgress(save: SaveState, now: number): OfflineRes
       report.cycles += cycles;
     }
 
-    // 복귀 시점부터 새 회차 시작
-    StartSpot(st, def, save, now);
+    // 복귀 시점부터 새 회차 시작 (잠들었으면 쉬는 상태로 두고, 먹이를 주면 다시 시작한다)
+    if (fell_asleep) {
+      st.phase = 'IDLE';
+      st.pending_item_id = null;
+      st.elapsed = 0;
+      st.wait = 0;
+      st.ready_at = 0;
+    } else {
+      StartSpot(st, def, save, now);
+    }
   }
 
   if (report.spot_count === 0) {

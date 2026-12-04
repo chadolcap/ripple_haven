@@ -1216,6 +1216,46 @@ body.decor-mode #spot-card {
   margin-left: 4px;
 }
 
+/* 꾸미기 분류 탭 (기능형 / 장식형) — 도감 탭(.alm-tab) 모양을 그대로 쓴다 */
+.decor-tabs {
+  margin: 0 0 6px;
+  padding-top: 0;
+}
+
+/* 장식형 판매 확인 팝업 */
+.decor-sell-confirm {
+  text-align: center;
+  line-height: 1.6;
+}
+
+.decor-sell-confirm .decor-sell-thumb {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+}
+
+.decor-sell-confirm b img {
+  width: 18px;
+  height: 18px;
+  vertical-align: -3px;
+}
+
+.decor-sell-confirm small {
+  color: var(--ink-soft);
+}
+
+.decor-empty {
+  flex: 1;
+  margin: 12px 4px;
+  line-height: 1.5;
+}
+
+.decor-empty img {
+  width: 18px;
+  height: 18px;
+  vertical-align: -4px;
+}
+
 .decor-list {
   display: flex;
   gap: 8px;
@@ -2432,6 +2472,12 @@ p.bag-warn {
   object-fit: contain;
 }
 
+/* 사료처럼 UI 아이콘을 쓰는 썸네일 — 장식 이미지와 비슷한 크기로 */
+.peddler-thumb .ico-img {
+  width: 34px;
+  height: 34px;
+}
+
 .peddler-row .shop-name {
   text-align: left;
 }
@@ -2441,4 +2487,218 @@ p.bag-warn {
   text-align: left; /* .muted 의 가운데 정렬을 덮어쓴다 */
   font-size: 11px;
   line-height: 1.35;
+}
+
+/* ── 동물 도우미 일하는 시간 · 먹이 (2026-12-04) ── */
+@media (max-width: 400px) {
+  .nav-btn {
+    min-width: 54px;
+    padding: 6px 3px;
+  }
+}
+
+.nav-badge.helper-sleep {
+  background: #6a7fb5;
+}
+
+.helper-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.helper-row,
+.feed-store-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  border-radius: 14px;
+  padding: 6px 8px;
+}
+
+.helper-row.asleep {
+  background: #eef1fa;
+  box-shadow: inset 0 0 0 2px #c3cce6;
+}
+
+.helper-face,
+.feed-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--cream-2);
+}
+
+.feed-icon {
+  border: 2px solid;
+  background: #fff;
+}
+
+.helper-face .ico-img,
+.feed-icon .ico-img {
+  width: 26px;
+  height: 26px;
+}
+
+.helper-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.helper-name {
+  font-weight: 900;
+  font-size: 13px;
+}
+
+.helper-status {
+  font-size: 12px;
+  color: var(--ink-soft);
+  line-height: 1.35;
+}
+
+.helper-status .ico-img {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}
+
+.helper-row .btn.mini,
+.feed-store-row .btn.mini {
+  flex: none;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.feed-store {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.feed-move-btns {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+
+.feed-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0 4px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: #fff6e2;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.feed-hint .btn.mini {
+  margin: 0;
+}
+
+/* 가방 칸의 「먹이로」 버튼 */
+.bag-feed {
+  display: flex;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.bag-feed button {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  border-radius: 8px;
+  padding: 3px 2px;
+  background: #eef1fa;
+  color: #4b5b8a;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* 「먹이로」 가 잘리지 않게 — 「전부」 는 글자 폭만 */
+.bag-feed button:last-child {
+  flex: 0 0 auto;
+  padding: 3px 5px;
+}
+
+.bag-feed button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.bag-feed .ico-img {
+  width: 11px;
+  height: 11px;
+  vertical-align: -1px;
+}
+
+/* 가방 칸이 좁아 「먹이로」 가 잘려서, 칸 안에서는 아이콘을 숨긴다 */
+.bag-feed button .ico-img {
+  display: none;
+}
+
+/* 스팟 카드의 도우미 상태 줄 */
+.helper-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.helper-line .ico-img {
+  width: 16px;
+  height: 16px;
+}
+
+.helper-line span {
+  flex: 1;
+}
+
+.helper-line.asleep {
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: #eef1fa;
+  color: #4b5b8a;
+}
+
+.helper-line .btn.mini {
+  margin: 0;
+}
+
+.phase-auto.asleep {
+  background: #dfe4f3;
+  color: #4b5b8a;
+}
+
+/* 보부상 · 먹이 주기 창 구역 제목 */
+.peddler-sec {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 4px;
+  font-size: 13px;
+}
+
+.peddler-sec .ico-img {
+  width: 18px;
+  height: 18px;
+}
+
+.feed-row .shop-name {
+  text-align: left;
+}
+
+.feed-row .shop-name small {
+  display: block;
+  text-align: left;
 }

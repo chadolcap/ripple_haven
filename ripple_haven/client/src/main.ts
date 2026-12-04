@@ -8,6 +8,7 @@ import type { Vec2 } from './core/iso';
 import type { SaveState, ShopType, TilePos } from './core/types';
 import { FindSpotAtTile, GetStandZ, IsWalkable } from './core/world';
 import { DECOR_MAP } from './data/decor';
+import { FEED_MAP } from './data/feeds';
 import { ITEM_MAP, RARITY_INFO } from './data/items';
 import { SPOT_KIND_INFO, SPOT_MAP } from './data/spots';
 import { GetStationCenter, SHOP_TYPES, STATION_MAP } from './data/stations';
@@ -19,6 +20,7 @@ import { Caretaker } from './game/caretaker';
 import { Peddler } from './game/peddler';
 import { FindDecorAt, GetDecorCenter, GetFootprintSize, IsDecorTile, type DecorEditState, type DecorHandle, type Rotation } from './game/decorSystem';
 import { Game, HELPER_NAME, type GameEvent } from './game/game';
+import { CountSleepingHelpers, GetHelperSpot, GetSpotHelper, HELPER_ORDER } from './game/helperSystem';
 import { GetBagCount, GetShopItems } from './game/inventorySystem';
 import { GrantItem, RollLoot } from './game/lootSystem';
 import { PreviewUpgrade } from './game/upgradePreview';
@@ -35,7 +37,7 @@ import {
 } from './game/save';
 import { EffectLayer } from './render/effects';
 import { Renderer } from './render/renderer';
-import { FormatNumber } from './ui/format';
+import { FormatDuration, FormatNumber } from './ui/format';
 import { Hud } from './ui/hud';
 import { LoadSettings, SaveSettings } from './ui/settings';
 import { HelperIconUrl, ItemIconUrl, LoadAssets, UiIconUrl, UpgradeIconUrl } from './render/assets';
@@ -269,6 +271,37 @@ async function Boot(): Promise<void> {
       }
     },
     GetPeddlerRemainSec: () => peddler.GetStayRemain(),
+    // 동물 도우미 일하는 시간 · 먹이 (2026-12-04)
+    OnFeedHelper: (helper, from, id) => {
+      if (game.FeedHelper(helper, from, id).ok) {
+        DoSave();
+      }
+    },
+    OnBuyFeed: (feed_id) => {
+      if (!peddler.IsOpen()) {
+        hud.ClosePeddler();
+        hud.ShowToast('거북이 보부상이 벌써 떠났어요', 'info', { icon: UiIconUrl('turtle') });
+        return;
+      }
+      if (game.BuyFeed(feed_id)) {
+        hud.PulseGold();
+        hud.SayPeddler('done');
+        hud.ShowToast(`${FEED_MAP[feed_id]?.name ?? '사료'}를 먹이 보관함에 넣었어요`, 'good', { icon: UiIconUrl('turtle_feed') });
+        DoSave();
+      } else {
+        hud.SayPeddler('poor');
+      }
+    },
+    OnMoveFeed: (item_id, count, to) => {
+      const moved = game.MoveFeed(item_id, count, to, Date.now());
+      const name = ITEM_MAP[item_id]?.name ?? '';
+      if (moved > 0) {
+        hud.ShowToast(to === 'storage' ? `${name} ${moved}개를 먹이 보관함에 넣었어요` : `${name} ${moved}개를 가방으로 보냈어요`, 'good', { icon: to === 'storage' ? UiIconUrl('feed') : UiIconUrl('bag') });
+        DoSave();
+      } else {
+        hud.ShowToast(to === 'storage' ? '먹이 보관함이 가득 찼어요' : '가방이 가득 찼어요', 'warn', { icon: UiIconUrl('warning') });
+      }
+    },
   });
   hud.SetClientSettings(client_settings);
 
@@ -829,14 +862,37 @@ async function Boot(): Promise<void> {
       }
       case 'helper': {
         const def = SPOT_MAP[ev.spot_id];
-        const helper = HELPER_NAME[def.helper];
+        const helper_id = GetSpotHelper(game.save, ev.spot_id);
+        const helper = HELPER_NAME[helper_id];
         if (ev.on) {
           const p = SpotAnchor(ev.spot_id);
           effects.AddBurst(p.x, p.y, p.z, '#7cc24e', 16);
-          hud.ShowToast(`${helper.name}가 ${def.name}에서 일을 돕기 시작했어요`, 'good', { icon: HelperIconUrl(def.helper) });
+          hud.ShowToast(`${helper.name}가 ${def.name}에서 일을 돕기 시작했어요`, 'good', { icon: HelperIconUrl(helper_id) });
         } else {
-          hud.ShowToast(`${helper.name} 도우미가 쉬러 갔어요`, 'info', { icon: HelperIconUrl(def.helper) });
+          hud.ShowToast(`${helper.name} 도우미가 쉬러 갔어요`, 'info', { icon: HelperIconUrl(helper_id) });
         }
+        break;
+      }
+      case 'helper_sleep': {
+        // 일하는 시간을 다 써서 잠듦 — 알림에서 바로 먹이 주기 창으로
+        const helper = HELPER_NAME[ev.helper];
+        hud.ShowToast(`${helper.name}가 ${SPOT_MAP[ev.spot_id]?.name ?? ''}에서 잠들었어요`, 'info', {
+          icon: HelperIconUrl(ev.helper),
+          action: { label: '먹이 주기', on: () => hud.ShowFeedModal(ev.helper) },
+        });
+        hud.Refresh();
+        break;
+      }
+      case 'helper_feed': {
+        const helper = HELPER_NAME[ev.helper];
+        const spot_id = GetHelperSpot(game.save, ev.helper);
+        if (spot_id) {
+          const p = SpotAnchor(spot_id);
+          effects.AddBurst(p.x, p.y, p.z, '#ffd27a', 18);
+        }
+        hud.ShowToast(`${helper.name}가 깨어났어요 · ${FormatDuration(ev.work_sec)} 일해요`, 'good', { icon: HelperIconUrl(ev.helper) });
+        sound.Play('levelup');
+        hud.Refresh();
         break;
       }
       case 'milestone': {
@@ -941,6 +997,11 @@ async function Boot(): Promise<void> {
       hud.ShowToast('기기 시간이 바뀌어 이번 오프라인 보상은 건너뛰었어요', 'warn', { icon: UiIconUrl('warning') });
     } else if (result.status === 'no_helpers') {
       hud.ShowToast('동물 도우미를 배치하면 자리를 비운 동안에도 수집해요', 'info', { icon: UiIconUrl('tip') });
+    }
+    // 자리를 비운 동안 일하는 시간을 다 써서 잠든 도우미 안내
+    const sleeping = CountSleepingHelpers(game.save);
+    if (sleeping > 0 && result.status !== 'short') {
+      hud.ShowToast(`잠든 도우미 ${sleeping}마리 · 먹이를 주면 다시 일해요`, 'info', { icon: UiIconUrl('sleep') });
     }
     const pending = game.save.pending_offline;
     if (pending && (result.added || !hud.IsOfflineModalOpen())) {
@@ -1111,6 +1172,29 @@ async function Boot(): Promise<void> {
         time_scale = ClampTimeScale(Number(v) || 1);
         return `배속 ×${time_scale}`;
       },
+      // 도우미 재우기 (먹이 주기 확인용): rh_debug.sleep() / rh_debug.sleep('rabbit')
+      sleep: (helper?: string) => {
+        for (const h of HELPER_ORDER) {
+          if (!helper || helper === h) {
+            const hs = game.save.helpers[h];
+            hs.started = true;
+            hs.work_left_sec = 0;
+          }
+        }
+        hud.Refresh();
+        return `잠든 도우미 ${CountSleepingHelpers(game.save)}마리`;
+      },
+      // 도우미 일하는 시간을 초 단위로 맞추기: rh_debug.work(5) → 5초 뒤 잠듦
+      work: (sec: number) => {
+        for (const h of HELPER_ORDER) {
+          const hs = game.save.helpers[h];
+          if (hs.started) {
+            hs.work_left_sec = Math.max(0, Number(sec) || 0);
+          }
+        }
+        hud.Refresh();
+        return `일하는 시간 ${sec}초`;
+      },
       // 거북이 보부상 바로 부르기: rh_debug.peddler()
       peddler: () => {
         peddler.CallNow();
@@ -1180,6 +1264,33 @@ async function Boot(): Promise<void> {
         });
       },
     };
+    // 도우미 남은 시간 맞추기 (임시 테스트용): ?work=60 → 일을 시작한 동물 모두 60초. 반복되지 않게 주소창에서 지운다
+    const work_param = new URLSearchParams(location.search).get('work');
+    if (work_param !== null) {
+      const sec = Math.max(0, Number(work_param) || 0);
+      const rh_debug = (window as unknown as { rh_debug: { work: (sec: number) => string } }).rh_debug;
+      rh_debug.work(sec);
+      WriteSave(game.save, Date.now());
+      history.replaceState(null, '', location.pathname + location.hash);
+      hud.ShowToast(`[디버그] 도우미 남은 시간 ${sec}초`, 'info');
+    }
+    // 보유한 도우미 남은 시간 1분으로 줄이기 (임시 테스트용, 2026-12-04) — 이 브라우저에서 한 번만 실행된다
+    // 일을 시작한 동물 중 1분보다 많이 남은 동물만 줄인다 (잠든 동물은 그대로 잠든 채)
+    const SHORTEN_KEY = 'rh_debug_helper_1min_done';
+    if (localStorage.getItem(SHORTEN_KEY) === null) {
+      let shortened = 0;
+      for (const h of HELPER_ORDER) {
+        const hs = game.save.helpers[h];
+        if (hs.started && hs.work_left_sec > 60) {
+          hs.work_left_sec = 60;
+          shortened += 1;
+        }
+      }
+      WriteSave(game.save, Date.now());
+      localStorage.setItem(SHORTEN_KEY, '1');
+      hud.Refresh();
+      hud.ShowToast(`[디버그] 보유 도우미 ${shortened}마리 남은 시간을 1분으로 줄였어요`, 'info');
+    }
   }
 
   // ── 메인 루프 ──
