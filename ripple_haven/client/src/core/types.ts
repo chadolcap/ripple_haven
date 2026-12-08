@@ -8,7 +8,8 @@ export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export type ItemCategory = 'fish' | 'gather' | 'wood'; // wood = 벌목으로 얻는 목재 (잡화점에서 판매)
 export type SpotKind = 'fishing' | 'gathering' | 'chopping'; // chopping = 벌목 (나무 베기)
 export type HelperSpecies = 'bear' | 'rabbit' | 'squirrel' | 'fox' | 'dog' | 'penguin' | 'hippo';
-export type UpgradeId = 'tool' | 'value' | 'auto' | 'rest' | 'bag';
+// 2026-12-08: 도구 손질(tool) → 낚싯대·채집망·도끼(rod·net·axe), 흥정 솜씨(value) → 생선가게·잡화점 흥정(haggle_fish·haggle_general) 으로 분리
+export type UpgradeId = 'rod' | 'net' | 'axe' | 'haggle_fish' | 'haggle_general' | 'auto' | 'rest' | 'bag';
 
 /**
  * 보너스 종류: speed = 소요 시간 감소, value = 판매 가치 증가, luck = 희귀 이상 등급 가중치 증가,
@@ -93,6 +94,9 @@ export interface DecorDef {
   bonus_target: BonusTarget;
   extra_bonuses?: { type: BonusType; value: number }[]; // 보너스가 여러 개인 데코(주인공 석상)의 추가 보너스 — 대상은 bonus_target 과 같다
   peddler?: boolean; // true = 거북이 보부상만 파는 장식 전용 꾸미기 (보너스 없음, bonus_value 0)
+  front_only?: boolean; // true = _back 그림 없이 앞면 1장으로 4방향 (0·2: 앞면, 1·3: 앞면 좌우 반전) — 앞뒤가 같은 일자 울타리
+  four_sprites?: boolean; // true = 회전 4방향을 각각 다른 그림으로 쓴다 (0: 앞면, 1: _r1, 2: _back, 3: _r1 좌우 반전) — 모서리 울타리처럼 앞·뒤를 반전으로 만들 수 없는 모양
+  side_back?: boolean; // true = 앞·뒤 모양이 같아 _back 그림을 「옆으로 돌린 모양」으로 쓴다 (0·2: 앞면, 1·3: _back, 좌우 반전 없음)
 }
 
 /** 맵에 배치된 데코. (col,row) = footprint 의 가장 위쪽(최소 col,row) 타일 */
@@ -211,6 +215,7 @@ export interface SaveState {
   helpers: Record<HelperSpecies, HelperState>; // 동물별 일하는 시간 (스팟이 아니라 동물에 붙는다)
   spot_helpers: Record<string, HelperSpecies>; // 스팟 → 일하는 동물 배정표 (나중에 동물을 골라 배치할 수 있게 미리 분리)
   feed_storage: Record<string, number>; // 먹이 보관함: 아이템 id 또는 보부상 사료 id → 수량 (가방과 따로)
+  legend_pity: Record<string, number>; // 전설 천장 (2026-12-07): 스팟 id → 도감에 없는 전설을 못 얻고 굴린 횟수 (없으면 0)
   created_at: number;
   last_saved_at: number;
 }

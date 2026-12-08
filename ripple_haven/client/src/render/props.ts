@@ -978,7 +978,7 @@ export function DrawHammock(ctx: CanvasRenderingContext2D, x: number, y: number,
   Post(0.75);
 }
 
-// ── 상점: 생선가게 · 잡화점 (12차, 기준점 = 2×1 footprint 중심) ──
+// ── 상점: 생선가게 · 잡화점 (12차, 기준점 = 2×1 footprint 중심 → 2026-12-04: 1×1 칸 중심, 폭만 절반) ──
 // 뒤판(back)과 앞판(front) 두 장으로 나눠, 그 사이에 카운터 뒤의 주인을 그린다 (renderer 의 상점 그리기)
 
 /** 줄무늬 차양 — 뒤(b0, h0)가 높고 앞(b1, h1)이 낮은 경사. 앞 가장자리에 둥근 물결 장식 */
@@ -1000,11 +1000,15 @@ function DrawStripedCanopy(
   }
   // 오른쪽 옆면 두께
   FillPolygon(ctx, [P(ha, b0, h0), P(ha, b1, h1), P(ha, b1, h1 - 3), P(ha, b0, h0 - 3)], Shade(colors[0], -0.18));
+  // 물결 반지름은 실제 화면상 줄무늬 폭으로 (P 가 폭을 줄여도 줄무늬에 맞게)
+  const s0 = P(-ha, b1, h1);
+  const s1 = P(-ha + (2 * ha) / stripes, b1, h1);
+  const scallop_r = Math.hypot(s1.x - s0.x, s1.y - s0.y) * 0.45;
   for (let i = 0; i < stripes; i++) {
     const a = -ha + ((i + 0.5) * 2 * ha) / stripes;
     const c = P(a, b1, h1 - 1);
     ctx.beginPath();
-    ctx.arc(c.x, c.y, (ha * 32) / stripes, 0, Math.PI);
+    ctx.arc(c.x, c.y, scallop_r, 0, Math.PI);
     ctx.fillStyle = i % 2 === 0 ? colors[0] : colors[1];
     ctx.fill();
   }
@@ -1039,15 +1043,18 @@ interface ShopTheme {
 }
 
 /** 매대형 상점 공통 — 뒤 기둥·선반·차양(뒤판) / 판매대·진열(앞판) */
+// 2026-12-04: 상점 폭 2칸 → 1칸. 그림은 a(폭) 방향만 절반으로 줄이고 높이·깊이는 그대로 둔다
+const STALL_WIDTH_K = 0.5;
+
 function DrawStallShop(ctx: CanvasRenderingContext2D, x: number, y: number, layer: 'back' | 'front', th: ShopTheme): void {
-  const P = (a: number, b: number, h: number) => IsoPt(x, y, a, b, h);
+  const P = (a: number, b: number, h: number) => IsoPt(x, y, a * STALL_WIDTH_K, b, h);
   if (layer === 'back') {
-    DrawShadow(ctx, x, y + 3, 64, 22);
+    DrawShadow(ctx, x, y + 3, 64 * 0.62, 22);
     for (const a of [-0.95, 0.95]) {
       DrawPost(ctx, P(a, -0.42, 0), P(a, -0.42, 64), th.post);
     }
     const shelf = P(0, -0.4, 0);
-    DrawIsoBox(ctx, shelf.x, shelf.y, 0.88, 0.07, 30, th.shelf[0], th.shelf[1], th.shelf[2]);
+    DrawIsoBox(ctx, shelf.x, shelf.y, 0.88 * STALL_WIDTH_K, 0.07, 30, th.shelf[0], th.shelf[1], th.shelf[2]);
     ctx.strokeStyle = 'rgba(110,70,40,0.35)';
     ctx.lineWidth = 1;
     for (const h of [10, 20]) {
@@ -1060,13 +1067,13 @@ function DrawStallShop(ctx: CanvasRenderingContext2D, x: number, y: number, laye
     }
     th.shelf_goods(P);
     // 차양: 뒤(높음) → 앞(조금 낮음). 앞으로 조금만 내밀어 주인의 얼굴을 가리지 않는다
-    DrawStripedCanopy(ctx, P, 1.02, -0.55, 64, 0.12, 56, th.canopy, 8);
+    DrawStripedCanopy(ctx, P, 1.02, -0.55, 64, 0.12, 56, th.canopy, 4);
     const sign = P(0, 0.12, 64);
     th.sign(sign.x, sign.y);
     return;
   }
   const counter = P(0, 0.27, 0);
-  DrawIsoBox(ctx, counter.x, counter.y, 0.94, 0.2, 18, th.counter[0], th.counter[1], th.counter[2]);
+  DrawIsoBox(ctx, counter.x, counter.y, 0.94 * STALL_WIDTH_K, 0.2, 18, th.counter[0], th.counter[1], th.counter[2]);
   ctx.strokeStyle = 'rgba(110,70,40,0.32)';
   ctx.lineWidth = 1;
   for (const h of [6, 12]) {
@@ -1077,7 +1084,7 @@ function DrawStallShop(ctx: CanvasRenderingContext2D, x: number, y: number, laye
     ctx.lineTo(l1.x, l1.y);
     ctx.stroke();
   }
-  FillPolygon(ctx, [P(-0.6, 0.48, 18), P(0.6, 0.48, 18), P(0.6, 0.48, 11), P(-0.6, 0.48, 11)], th.cloth);
+  FillPolygon(ctx, [P(-0.7, 0.48, 18), P(0.7, 0.48, 18), P(0.7, 0.48, 11), P(-0.7, 0.48, 11)], th.cloth);
   th.counter_goods(P);
 }
 
@@ -1091,12 +1098,12 @@ export function DrawFishShop(ctx: CanvasRenderingContext2D, x: number, y: number
     cloth: '#4a8fd8',
     shelf_goods: (P) => {
       // 아이스박스 + 매달린 말린 생선
-      for (const a of [-0.55, 0.45]) {
+      for (const a of [-0.5, 0.5]) {
         const box = P(a, -0.42, 30);
-        FillClayRoundRect(ctx, box.x - 8, box.y - 9, 16, 9, 3, '#eef6fb');
-        FillEllipse(ctx, box.x, box.y - 9, 8, 2.2, '#7fb6d8');
+        FillClayRoundRect(ctx, box.x - 5, box.y - 7, 10, 7, 2.5, '#eef6fb');
+        FillEllipse(ctx, box.x, box.y - 7, 5, 1.6, '#7fb6d8');
       }
-      for (const [a, c] of [[-0.1, '#c9a46a'], [0.15, '#b9915a']] as [number, string][]) {
+      for (const [a, c] of [[-0.2, '#c9a46a'], [0.2, '#b9915a']] as [number, string][]) {
         const top = P(a, -0.42, 52);
         DrawPost(ctx, P(a, -0.42, 58), top, '#6f5a46', 0.8);
         FillClayEllipse(ctx, top.x, top.y + 5, 2.6, 5.5, c);
@@ -1104,18 +1111,18 @@ export function DrawFishShop(ctx: CanvasRenderingContext2D, x: number, y: number
     },
     counter_goods: (P) => {
       // 얼음 판 위 생선 줄
-      const tray = P(-0.15, 0.27, 18);
-      FillClayEllipse(ctx, tray.x, tray.y - 1, 22, 6, '#f4fbff');
-      const colors = ['#8fb4cf', '#f2a07a', '#e6a3b5', '#7fa6c9'];
-      colors.forEach((c, i) => DrawMiniFish(ctx, tray.x - 14 + i * 8, tray.y - 3 - (i % 2), c, 0.72));
-      const crab = P(0.62, 0.27, 18);
-      FillClayEllipse(ctx, crab.x, crab.y - 3, 5, 3.2, '#ef8a6a');
-      FillClayCircle(ctx, crab.x - 5, crab.y - 5, 1.8, '#ef8a6a');
-      FillClayCircle(ctx, crab.x + 5, crab.y - 5, 1.8, '#ef8a6a');
+      const tray = P(-0.25, 0.27, 18);
+      FillClayEllipse(ctx, tray.x, tray.y - 1, 12, 4.5, '#f4fbff');
+      const colors = ['#8fb4cf', '#f2a07a', '#e6a3b5'];
+      colors.forEach((c, i) => DrawMiniFish(ctx, tray.x - 8 + i * 6, tray.y - 3 - (i % 2), c, 0.55));
+      const crab = P(0.7, 0.27, 18);
+      FillClayEllipse(ctx, crab.x, crab.y - 3, 3.6, 2.4, '#ef8a6a');
+      FillClayCircle(ctx, crab.x - 3.6, crab.y - 4.4, 1.3, '#ef8a6a');
+      FillClayCircle(ctx, crab.x + 3.6, crab.y - 4.4, 1.3, '#ef8a6a');
     },
     sign: (sx, sy) => {
-      FillClayRoundRect(ctx, sx - 13, sy - 7, 26, 11, 3, '#ffffff');
-      DrawMiniFish(ctx, sx - 3, sy - 1.5, '#4a8fd8', 0.85);
+      FillClayRoundRect(ctx, sx - 9, sy - 6, 18, 9, 3, '#ffffff');
+      DrawMiniFish(ctx, sx - 2, sy - 1.5, '#4a8fd8', 0.65);
     },
   });
 }
@@ -1129,35 +1136,36 @@ export function DrawGeneralStore(ctx: CanvasRenderingContext2D, x: number, y: nu
     counter: ['#efbd80', '#c98e55', '#a8743f'],
     cloth: '#7cc24e',
     shelf_goods: (P) => {
-      for (const [a, color] of [[-0.6, '#9fd18a'], [-0.15, '#f2c46a'], [0.35, '#e88a7a'], [0.7, '#b58cf0']] as [number, string][]) {
+      for (const [a, color] of [[-0.6, '#9fd18a'], [0, '#f2c46a'], [0.6, '#e88a7a']] as [number, string][]) {
         const jar = P(a, -0.42, 30);
-        FillClayRoundRect(ctx, jar.x - 5, jar.y - 9, 10, 9, 3, color);
-        FillEllipse(ctx, jar.x, jar.y - 9, 5, 1.8, Shade(color, -0.2));
+        FillClayRoundRect(ctx, jar.x - 3.5, jar.y - 7, 7, 7, 2.5, color);
+        FillEllipse(ctx, jar.x, jar.y - 7, 3.5, 1.3, Shade(color, -0.2));
       }
     },
     counter_goods: (P) => {
-      const flowers = P(-0.55, 0.27, 18);
-      FillClayEllipse(ctx, flowers.x, flowers.y - 2, 9, 4, '#b58a58');
-      for (const [dx, dy, c] of [[-4, -5, '#ffcf3f'], [1, -6.5, '#f58bb0'], [5, -3.5, '#ffffff'], [-1, -2.5, '#8fd16a']] as [number, number, string][]) {
-        FillClayCircle(ctx, flowers.x + dx, flowers.y + dy, 2.3, c);
+      // 폭이 1칸으로 줄어 바구니를 작게 (꽃 · 도토리 · 조개)
+      const flowers = P(-0.65, 0.27, 18);
+      FillClayEllipse(ctx, flowers.x, flowers.y - 2, 5.5, 2.8, '#b58a58');
+      for (const [dx, dy, c] of [[-2.5, -3.5, '#ffcf3f'], [0.5, -4.5, '#f58bb0'], [3, -2.5, '#ffffff']] as [number, number, string][]) {
+        FillClayCircle(ctx, flowers.x + dx, flowers.y + dy, 1.6, c);
       }
-      const acorns = P(0.05, 0.27, 18);
-      FillClayEllipse(ctx, acorns.x, acorns.y - 2, 8, 3.8, '#c99a5e');
-      for (const dx of [-3, 1, 4]) {
-        FillClayEllipse(ctx, acorns.x + dx, acorns.y - 4.5, 2, 2.4, '#b87a46');
-        FillEllipse(ctx, acorns.x + dx, acorns.y - 6.3, 2.2, 1.1, '#7a5030');
+      const acorns = P(0, 0.27, 18);
+      FillClayEllipse(ctx, acorns.x, acorns.y - 2, 5, 2.6, '#c99a5e');
+      for (const dx of [-2, 2]) {
+        FillClayEllipse(ctx, acorns.x + dx, acorns.y - 3.8, 1.5, 1.8, '#b87a46');
+        FillEllipse(ctx, acorns.x + dx, acorns.y - 5.2, 1.6, 0.8, '#7a5030');
       }
-      const shells = P(0.6, 0.27, 18);
-      FillClayEllipse(ctx, shells.x, shells.y - 1, 7, 3, '#e9e2d4');
-      for (const [dx, c] of [[-2.5, '#f6b7c4'], [2.5, '#f7c6a3']] as [number, string][]) {
-        FillClayEllipse(ctx, shells.x + dx, shells.y - 3.5, 2.6, 2.2, c);
+      const shells = P(0.65, 0.27, 18);
+      FillClayEllipse(ctx, shells.x, shells.y - 1, 4.6, 2.2, '#e9e2d4');
+      for (const [dx, c] of [[-1.8, '#f6b7c4'], [1.8, '#f7c6a3']] as [number, string][]) {
+        FillClayEllipse(ctx, shells.x + dx, shells.y - 2.8, 1.8, 1.6, c);
       }
     },
     sign: (sx, sy) => {
-      FillClayRoundRect(ctx, sx - 13, sy - 7, 26, 11, 3, '#fff6e3');
-      FillClayEllipse(ctx, sx - 4, sy - 1.5, 4, 2.2, '#7cc24e');
-      FillClayEllipse(ctx, sx + 3, sy - 2, 3.4, 2, '#5ea336');
-      FillClayCircle(ctx, sx + 8, sy - 1.5, 2, '#f5c542');
+      FillClayRoundRect(ctx, sx - 9, sy - 6, 18, 9, 3, '#fff6e3');
+      FillClayEllipse(ctx, sx - 3, sy - 1.5, 2.8, 1.6, '#7cc24e');
+      FillClayEllipse(ctx, sx + 1.5, sy - 2, 2.4, 1.5, '#5ea336');
+      FillClayCircle(ctx, sx + 5.5, sy - 1.5, 1.5, '#f5c542');
     },
   });
 }
@@ -1194,6 +1202,61 @@ export function DrawFence(ctx: CanvasRenderingContext2D, x: number, y: number, b
   }
 }
 
+/**
+ * 모서리 울타리 (1×1, 2026-12-07) — 칸 가운데 기둥에서 이웃한 두 변으로 팔을 뻗은 ㄴ자 울타리.
+ * col 방향 울타리(회전 0)와 row 방향 울타리(회전 1)를 모서리에서 잇는다. 기둥·가로대 모양은 DrawFence 와 같다.
+ * turn 0: +col·+row (화면 아래쪽 두 변)  1: +row·-col  2: -col·-row  3: -row·+col — 한 단계마다 90° 회전
+ */
+export function DrawFenceCorner(ctx: CanvasRenderingContext2D, x: number, y: number, turn: number): void {
+  const ARMS: [number, number][][] = [
+    [[1, 0], [0, 1]],
+    [[0, 1], [-1, 0]],
+    [[-1, 0], [0, -1]],
+    [[0, -1], [1, 0]],
+  ];
+  const arms = ARMS[turn & 3];
+  // 그림자: 두 팔 가운데 쪽으로 조금 옮긴다
+  const sa = (arms[0][0] + arms[1][0]) * 0.2;
+  const sb = (arms[0][1] + arms[1][1]) * 0.2;
+  const sc = IsoPt(x, y, sa, sb, 0);
+  DrawShadow(ctx, sc.x, sc.y + 2, 20, 8, 0.14);
+  const POST_H = 22;
+  // 깊이(a+b)가 작은(화면 뒤쪽) 것부터 그린다 — 기둥과 가로대를 한 목록에서 정렬
+  const parts: { depth: number; draw: () => void }[] = [];
+  const AddPost = (a: number, b: number) => {
+    parts.push({
+      depth: a + b,
+      draw: () => {
+        const p = IsoPt(x, y, a, b, 0);
+        DrawIsoBox(ctx, p.x, p.y, 0.05, 0.05, POST_H, '#c9935a', '#a8743f', '#8f6034');
+        const tip = IsoPt(p.x, p.y, 0, 0, POST_H + 5);
+        FillPolygon(ctx, [IsoPt(p.x, p.y, -0.05, 0.05, POST_H), IsoPt(p.x, p.y, 0.05, 0.05, POST_H), tip], '#b07a44');
+        FillPolygon(ctx, [IsoPt(p.x, p.y, 0.05, 0.05, POST_H), IsoPt(p.x, p.y, 0.05, -0.05, POST_H), tip], '#946235');
+      },
+    });
+  };
+  AddPost(0, 0);
+  for (const [da, db] of arms) {
+    AddPost(da * 0.42, db * 0.42);
+    // 가로대: 가운데(0) ~ 칸 끝(0.48) — 옆 칸 울타리의 가로대와 이어진다
+    const ma = da * 0.24;
+    const mb = db * 0.24;
+    parts.push({
+      depth: ma + mb,
+      draw: () => {
+        for (const h of [7, 15]) {
+          const c = IsoPt(x, y, ma, mb, 0);
+          DrawIsoBox(ctx, c.x, c.y, da !== 0 ? 0.24 : 0.025, db !== 0 ? 0.24 : 0.025, 3.2, '#d9a467', '#b7814a', '#9a6a3c', h);
+        }
+      },
+    });
+  }
+  parts.sort((p, q) => p.depth - q.depth);
+  for (const part of parts) {
+    part.draw();
+  }
+}
+
 /** 작은 수풀 (1×1) — 낮게 깔린 동글동글한 풀숲 + 풀잎 몇 가닥. 앞뒤 그림은 잎 배치만 다르다 */
 export function DrawSmallBush(ctx: CanvasRenderingContext2D, x: number, y: number, back: boolean = false): void {
   DrawShadow(ctx, x, y + 1, 17, 6, 0.16);
@@ -1217,7 +1280,7 @@ export function DrawSmallBush(ctx: CanvasRenderingContext2D, x: number, y: numbe
 }
 
 /**
- * 꽃나무·사과나무 (1×1) — 한 칸에 서 있는 둥근 수관의 작은 나무 (처음 1.5칸 높이로 그린 뒤 1/3 로 줄여 약 32px)
+ * 귤나무(id flower_tree)·사과나무 (1×1) — 한 칸에 서 있는 둥근 수관의 작은 나무 (처음 1.5칸 높이로 그린 뒤 1/3 로 줄여 약 32px)
  * kind = 'flower'(분홍 꽃) | 'apple'(초록 잎 + 빨간 사과). back = 뒷면(열매·꽃 배치가 다름)
  * 1×1 이라 칸 방향이 없으므로 수관 위치는 화면 px 기준 [dx, 높이] 로 정한다 (폭은 한 칸 안: 약 ±25px)
  */

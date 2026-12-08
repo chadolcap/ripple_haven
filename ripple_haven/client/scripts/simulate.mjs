@@ -1,7 +1,7 @@
 // 밸런스 시뮬레이터 — 실제 게임 로직(Game)으로 플레이를 흉내 내 성장 곡선 리포트를 만든다.
 // 사용: npm run simulate              (기본: 적극 플레이 30분 후 방치, 8시간)
 // 12차: 수령물은 가방으로 → 적극 플레이 중에는 가방이 절반쯤 차거나 팔아서 다음 구매를 할 수 있으면 생선가게·잡화점에 평소 단가로 판다.
-//       방치 중에는 판매하지 않는다 (가방이 넘친 만큼만 반값 판매). 이벤트 타임 배율은 넣지 않는다 (보수적인 곡선)
+//       방치 중에는 판매하지 않는다 (가방이 넘친 만큼만 할인 판매 — BAG_BALANCE.overflow_sell_ratio). 이벤트 타임 배율은 넣지 않는다 (보수적인 곡선)
 //       npm run simulate -- --active=480 --hours=8 --seed=7
 // 2026-12-04: 동물 도우미는 일하는 시간(처음 3시간)을 다 쓰면 잠든다. 적극 플레이 중에는 잠들면 바로,
 //       방치 중에는 --visit 분마다 들러 잠든 도우미에게 가장 짧은 먹이(보관함 → 가방, 일반부터)를 준다.
@@ -39,12 +39,13 @@ try {
   const { Game } = await L('/src/game/game.ts');
   const { CreateDefaultSave } = await L('/src/game/saveSchema.ts');
   const { SPOT_DEFS } = await L('/src/data/spots.ts');
-  const { UPGRADE_DEFS } = await L('/src/data/upgrades.ts');
+  const { UPGRADE_DEFS, UpgradeKinds } = await L('/src/data/upgrades.ts');
   const { DECOR_DEFS } = await L('/src/data/decor.ts');
   const { ITEM_DEFS } = await L('/src/data/items.ts');
-  const { GetUpgradeCost, GetAutoSlots } = await L('/src/game/upgradeSystem.ts');
+  const { GetUpgradeCost, GetAutoSlots, IsUpgradeAvailable } = await L('/src/game/upgradeSystem.ts');
   const { CheckPlacement } = await L('/src/game/decorSystem.ts');
   const { CalcDurationMul, CalcValueMul } = await L('/src/game/upgradeSystem.ts');
+  const { UPGRADE_BALANCE } = await L('/src/config/balance.ts');
   const { GetAlmanacProgress } = await L('/src/game/almanacSystem.ts');
   const { GetFinalStats } = await L('/src/game/bonusSystem.ts');
   const { MAP_ROWS } = await L('/src/data/mapLayout.ts');
@@ -79,8 +80,21 @@ try {
     const list = [];
     for (const d of UPGRADE_DEFS) {
       const lv = save.upgrades[d.id] ?? 0;
+      // 2026-12-08 도구·흥정 분리: 듣는 스팟 종류가 하나도 열리지 않았으면 게임에서도 살 수 없다 (벌목장 전의 도끼 손질 등)
+      const kinds = UpgradeKinds(d.id);
+      if (!IsUpgradeAvailable(save, d.id)) {
+        continue;
+      }
       if (lv < d.max_level) {
-        list.push({ kind: 'up', id: d.id, cost: GetUpgradeCost(d, lv), label: `${d.name} Lv.${lv + 1}` });
+        // 나뉜 도구·흥정은 「짝을 함께 올리는」 플레이어로 본다: 정렬값 = 값 × 열린 짝 수 (낚싯대·채집망(·도끼) / 생선가게·잡화점).
+        //   그냥 가장 싼 것부터 사면 업그레이드 수가 늘어난 만큼 해금 전에 쓰는 골드가 두 배가 되어, 분리 전 곡선과 비교할 수 없다
+        const cost = GetUpgradeCost(d, lv);
+        const group = kinds.length === 0 ? 1 : UPGRADE_DEFS.filter((u) => {
+          const k = UpgradeKinds(u.id);
+          const same_group = ['rod', 'net', 'axe'].includes(u.id) === ['rod', 'net', 'axe'].includes(d.id);
+          return k.length > 0 && same_group && SPOT_DEFS.some((s) => k.includes(s.kind) && save.spots[s.id].unlocked);
+        }).length;
+        list.push({ kind: 'up', id: d.id, cost, sort: cost * group, label: `${d.name} Lv.${lv + 1}` });
       }
     }
     for (const def of SPOT_DEFS) {
@@ -97,7 +111,7 @@ try {
         list.push({ kind: 'decor', id: d.id, cost: d.cost, label: `${d.name} 배치` });
       }
     }
-    return list.sort((a, b) => a.cost - b.cost);
+    return list.sort((a, b) => (a.sort ?? a.cost) - (b.sort ?? b.cost));
   }
 
   function TryBuy() {
@@ -118,7 +132,9 @@ try {
       if (!ok) {
         return;
       }
-      if (p.kind !== 'up' || p.label.endsWith('Lv.1') || /Lv\.(5|10|15|20|25|30|40)$/.test(p.label)) {
+      // 동물 도우미는 자동 슬롯이 최대가 되는 레벨도 기록한다 (스팟 7곳을 모두 자동으로 돌리는 시점)
+      const slot_max = p.id === 'auto' && p.label.endsWith(`Lv.${UPGRADE_BALANCE.auto.max_slots}`);
+      if (p.kind !== 'up' || slot_max || p.label.endsWith('Lv.1') || /Lv\.(5|10|15|20|25|30|40)$/.test(p.label)) {
         Mark(`${p.label} (${p.cost.toLocaleString()} G)`);
       }
     }
@@ -131,14 +147,14 @@ try {
   const efficiency_rows = [];
   function CheckEfficiency(minute, per_min) {
     const row = { 분: minute };
-    for (const d of UPGRADE_DEFS.filter((u) => u.id === 'tool' || u.id === 'value')) {
+    for (const d of UPGRADE_DEFS.filter((u) => UpgradeKinds(u.id).length > 0)) {
       const lv = save.upgrades[d.id];
       if (lv >= d.max_level) {
         row[d.name] = '최대';
         continue;
       }
       // 도구: 소요 시간 단축 → 같은 시간에 더 많이 / 흥정: 판매가 상승
-      const gain = d.id === 'tool'
+      const gain = ['rod', 'net', 'axe'].includes(d.id)
         ? CalcDurationMul(lv) / CalcDurationMul(lv + 1) - 1
         : CalcValueMul(lv + 1) / CalcValueMul(lv) - 1;
       const cost = GetUpgradeCost(d, lv);
@@ -163,7 +179,7 @@ try {
     }
   }
 
-  let sold_gold = 0; // 상점에서 직접 판 골드 (넘친 반값 판매와 구분)
+  let sold_gold = 0; // 상점에서 직접 판 골드 (넘친 할인 판매와 구분)
   const rows = [];
   let last_cp_earned = 0;
   let last_cp_min = 0;
@@ -228,8 +244,8 @@ try {
         보유골드: Math.round(save.gold),
         누적수익: Math.round(save.total_earned),
         '분당수익(구간)': Math.round(per_min),
-        도구: save.upgrades.tool,
-        흥정: save.upgrades.value,
+        도구: `${save.upgrades.rod}/${save.upgrades.net}/${save.upgrades.axe}`, // 낚싯대/채집망/도끼
+        흥정: `${save.upgrades.haggle_fish}/${save.upgrades.haggle_general}`, // 생선가게/잡화점
         도우미: save.upgrades.auto,
         정비: save.upgrades.rest,
         '스팟': SPOT_DEFS.filter((d) => save.spots[d.id].unlocked).length,
@@ -261,6 +277,11 @@ try {
     console.log(`  ${t.padStart(8)}  ${text}`);
   }
   const left = Purchases();
+  // 아직 못 얻은 도감 아이템 · 자동으로 돌던 스팟 · 전설 천장 횟수 (도감 완성이 늦어지는 이유 확인용)
+  const missing_items = ITEM_DEFS.filter((it) => !save.almanac[it.id]?.discovered).map((it) => `${it.name}(${it.rarity})`);
+  const auto_spots = SPOT_DEFS.filter((d) => save.spots[d.id]?.auto).map((d) => d.name);
+  console.log(`
+도감에 없는 아이템: ${missing_items.join(', ') || '없음'} · 자동 스팟: ${auto_spots.join(', ')} · 전설 천장: ${JSON.stringify(save.legend_pity)}`);
   console.log(`\n남은 구매 목표 ${left.length}개 · 가장 싼 것: ${left[0] ? `${left[0].label} ${left[0].cost.toLocaleString()} G` : '없음'}`);
 } finally {
   await server.close();

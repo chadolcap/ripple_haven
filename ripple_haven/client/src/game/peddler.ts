@@ -26,6 +26,11 @@ const ROUTES: PeddlerRoute[] = [
   { path: [{ col: 7, row: 15 }, { col: 7, row: 13 }, { col: 7, row: 12 }, { col: 7, row: 11 }], wander: [{ col: 6, row: 11 }, { col: 8, row: 12 }, { col: 7, row: 11 }] },
   // 서쪽 해안: 먼바다 (-1,10) → 얕은 물 (2,10) → 모래 (3,10) → (5,10). 바위 해안 (2,9) 마커와 겹치지 않게 한 칸 더 안쪽에 머문다
   { path: [{ col: -1, row: 10 }, { col: 2, row: 10 }, { col: 3, row: 10 }, { col: 5, row: 10 }], wander: [{ col: 6, row: 11 }, { col: 5, row: 11 }, { col: 5, row: 10 }] },
+  // 2026-12-08 오른쪽(동쪽) 해안까지 이동 범위를 넓힘
+  // 동쪽 해안: 먼바다 (17,7) → 얕은 물 (14,7) → 잔디 (13,7) → (11,7). 침엽수 숲 (13,6) · 꽃 덤불 (13,8) 서는 칸 사이로 올라와 안쪽에 머문다
+  { path: [{ col: 17, row: 7 }, { col: 14, row: 7 }, { col: 13, row: 7 }, { col: 11, row: 7 }], wander: [{ col: 10, row: 7 }, { col: 11, row: 8 }, { col: 10, row: 6 }, { col: 11, row: 7 }] },
+  // 남동쪽 해안: 먼바다 (16,11) → 얕은 물 (13,11) → 잔디 (12,11) → (11,10). 나무 부두 (12,12)~(12,13) 위쪽으로 올라온다
+  { path: [{ col: 16, row: 11 }, { col: 13, row: 11 }, { col: 12, row: 11 }, { col: 11, row: 10 }], wander: [{ col: 10, row: 10 }, { col: 12, row: 10 }, { col: 11, row: 9 }, { col: 11, row: 10 }] },
 ];
 
 export class Peddler {

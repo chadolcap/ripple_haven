@@ -1,3 +1,4 @@
+import { PITY_BALANCE } from '../config/balance';
 import { GAME_CONFIG } from '../config/gameConfig';
 import type { OfflineReport, SaveState } from '../core/types';
 import { SPOT_DEFS } from '../data/spots';
@@ -5,7 +6,7 @@ import { RecordAcquire } from './almanacSystem';
 import { GetFinalStats, GetSpotLuck } from './bonusSystem';
 import { ConsumeWork, GetHelperState, GetSpotHelper, IsHelperAsleep, StartHelperWork } from './helperSystem';
 import { AddToBag, GetBasePrice } from './inventorySystem';
-import { RollLoot } from './lootSystem';
+import { RollSpotLoot } from './lootSystem';
 import { GetSpotDuration, StartSpot } from './spotSystem';
 import { GetAutoDelaySec } from './upgradeSystem';
 
@@ -124,7 +125,7 @@ export function ComputeOfflineProgress(save: SaveState, now: number): OfflineRes
           st.elapsed = st.duration;
           st.ready_at = now;
           st.wait = 0;
-          st.pending_item_id = RollLoot(def.loot_table, GetSpotLuck(save, def.kind));
+          st.pending_item_id = RollSpotLoot(save, def, GetSpotLuck(save, def.kind));
         }
       }
       continue;
@@ -152,10 +153,18 @@ export function ComputeOfflineProgress(save: SaveState, now: number): OfflineRes
       const scale = cycles / rolls;
       const counts: Record<string, number> = {};
       for (let i = 0; i < rolls; i++) {
-        AddCount(counts, RollLoot(def.loot_table, luck), 1);
+        AddCount(counts, RollSpotLoot(save, def, luck), 1); // 전설 천장 포함
       }
       for (const [item_id, count] of Object.entries(counts)) {
         Add(item_id, Math.round(count * scale));
+      }
+      // 굴리지 않고 비율로 환산한 회차도 전설 천장 횟수에 더한다 (도감에 없는 전설이 남은 스팟만)
+      // 천장에 닿았으면 한 번 더 굴려 그 전설을 확정해 준다
+      if (cycles > rolls && save.legend_pity[def.id] !== undefined) {
+        save.legend_pity[def.id] = Math.min(PITY_BALANCE.legendary_rolls - 1, save.legend_pity[def.id] + cycles - rolls);
+        if (save.legend_pity[def.id] >= PITY_BALANCE.legendary_rolls - 1 && cycles - rolls >= 1) {
+          Add(RollSpotLoot(save, def, luck), 1);
+        }
       }
       report.cycles += cycles;
     }

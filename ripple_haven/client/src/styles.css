@@ -437,6 +437,11 @@ button {
   background: linear-gradient(90deg, #a5dc6e, #5cb85c);
 }
 
+/* 벌목 스팟 진행 바 — 색이 없어 카드에서 차오르는 모습이 보이지 않던 것 (마커 링 색 #c9803f 와 맞춤) */
+.bar-fill.chopping {
+  background: linear-gradient(90deg, #e2ad6e, #c9803f);
+}
+
 .loot-row {
   display: flex;
   flex-wrap: wrap;
@@ -1827,6 +1832,21 @@ body.decor-mode #spot-card {
 }
 
 /* ── 11차: 업그레이드 레벨업 체감 배지 ── */
+.up-locked {
+  /* 적용되는 스팟을 아직 열지 않은 업그레이드 안내 (2026-12-08) */
+  color: #9a7b5c;
+  font-size: 12px;
+  font-weight: 800;
+  word-break: keep-all; /* 한국어를 낱글자가 아니라 어절 단위로 줄바꿈 */
+}
+
+.up-locked img {
+  width: 14px;
+  height: 14px;
+  margin-right: 3px;
+  vertical-align: -2px;
+}
+
 .up-gain {
   display: inline-block;
   padding: 1px 7px;
@@ -2623,12 +2643,6 @@ p.bag-warn {
   cursor: pointer;
 }
 
-/* 「먹이로」 가 잘리지 않게 — 「전부」 는 글자 폭만 */
-.bag-feed button:last-child {
-  flex: 0 0 auto;
-  padding: 3px 5px;
-}
-
 .bag-feed button:disabled {
   opacity: 0.45;
   cursor: default;
@@ -2638,11 +2652,6 @@ p.bag-warn {
   width: 11px;
   height: 11px;
   vertical-align: -1px;
-}
-
-/* 가방 칸이 좁아 「먹이로」 가 잘려서, 칸 안에서는 아이콘을 숨긴다 */
-.bag-feed button .ico-img {
-  display: none;
 }
 
 /* 스팟 카드의 도우미 상태 줄 */

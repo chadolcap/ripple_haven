@@ -1,5 +1,6 @@
 import './styles.css';
 import { SoundEngine, type SfxName } from './audio/soundEngine';
+import { BAG_BALANCE } from './config/balance';
 import { ClampTimeScale, DEBUG_CONFIG, DEBUG_ENABLED, ReadDebugParams } from './config/debugConfig';
 import { GAME_CONFIG } from './config/gameConfig';
 import type { Rect } from './core/camera';
@@ -595,12 +596,12 @@ async function Boot(): Promise<void> {
   }
 
   /** 상점(생선가게·잡화점) 열기 — 운영자가 앞까지 걸어가고 모달이 열린다 */
+  // 2026-12-07: 상점을 눌러도 운영자는 움직이지 않고 창만 연다 (예전: caretaker.MoveToTile(STATION_MAP[id].approach))
   function OpenStation(id: ShopType): void {
     if (decor_edit.active) {
       SetDecorMode(false);
     }
     SelectSpot(null);
-    caretaker.MoveToTile(STATION_MAP[id].approach);
     hud.ShowStation(id);
   }
 
@@ -954,10 +955,16 @@ async function Boot(): Promise<void> {
         break;
       // ── 12차: 가방 · 생선가게 · 잡화점 ──
       case 'bag_full': {
+        // 2026-12-07: 알림은 가방이 가득 찰 때 한 번만 — 그 뒤로는 가방 버튼의 「가득」 배지로만 알린다 (빈칸이 생기면 다시 알림)
+        if (bag_full_notified) {
+          hud.PulseGold(); // 알림 없이 골드만 반짝
+          break;
+        }
+        bag_full_notified = true;
         // 넘친 품목이 많은 쪽 상점으로 안내 (가방 속 수량 기준)
         const fish_n = Object.entries(game.save.inventory).filter(([id]) => ITEM_MAP[id]?.category === 'fish').reduce((a, [, n]) => a + n, 0);
         const target: ShopType = fish_n * 2 >= GetBagCount(game.save) ? 'fish' : 'general';
-        hud.ShowToast(`가방이 가득 차서 넘친 수확을 반값에 팔았어요 (+${FormatNumber(ev.gold)})`, 'warn', {
+        hud.ShowToast(`가방이 가득 차서 넘친 수확을 ${Math.round(BAG_BALANCE.overflow_sell_ratio * 100)}% 값에 팔았어요 (+${FormatNumber(ev.gold)})`, 'warn', {
           icon: UiIconUrl('bag'),
           action: { label: `${STATION_MAP[target].name} 가기`, on: () => OpenStation(target) },
         });
@@ -1296,6 +1303,7 @@ async function Boot(): Promise<void> {
   // ── 메인 루프 ──
   let last_frame = performance.now();
   let last_event_check = 0;
+  let bag_full_notified = false; // 「가방이 가득 차서…」 알림을 이번에 가득 찬 동안 이미 띄웠는지
   function Frame(ts: number): void {
     const raw_dt = Math.max(0, (ts - last_frame) / 1000);
     const dt = Math.min(0.1, raw_dt); // 연출용 (캐릭터·이펙트)
@@ -1313,6 +1321,9 @@ async function Boot(): Promise<void> {
     if (now - last_event_check >= 1000) {
       last_event_check = now;
       WatchShopEvents();
+      if (bag_full_notified && game.GetBagFree() > 0) {
+        bag_full_notified = false; // 팔거나 옮겨 빈칸이 생기면 다음에 가득 찰 때 다시 알린다
+      }
     }
     caretaker.Update(dt);
     const peddler_ev = peddler.Update(dt, hud.IsPeddlerOpen());

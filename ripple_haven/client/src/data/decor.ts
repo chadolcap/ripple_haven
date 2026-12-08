@@ -24,14 +24,18 @@ export const DECOR_DEFS: DecorDef[] = [
   { id: 'mailbox', name: '우체통', desc: '숲속 소식이 모여들어 귀한 목재를 더 자주 찾아요.', cost: DECOR_BALANCE.mailbox.cost, footprint: { w: 1, h: 1 }, bonus_type: 'luck', bonus_value: DECOR_BALANCE.mailbox.bonus_value, bonus_target: 'chopping' },
   // 전체 대상
   { id: 'lantern', name: '캠핑 랜턴', desc: '밤에도 환해서 모든 작업이 빨라져요.', cost: DECOR_BALANCE.lantern.cost, footprint: { w: 1, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.lantern.bonus_value, bonus_target: 'all' },
-  { id: 'hammock', name: '나무 그늘 해먹', desc: '푹 쉬고 나면 흥정 솜씨가 좋아져 무엇이든 비싸게 팔아요.', cost: DECOR_BALANCE.hammock.cost, footprint: { w: 2, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.hammock.bonus_value, bonus_target: 'all' },
+  { id: 'hammock', name: '나무 그늘 해먹', desc: '푹 쉬고 나면 흥정 솜씨가 좋아져 무엇이든 비싸게 팔아요.', cost: DECOR_BALANCE.hammock.cost, footprint: { w: 2, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.hammock.bonus_value, bonus_target: 'all', side_back: true }, // 해먹은 앞·뒤가 같고, 옆으로 돌린 모양(기둥이 반대 대각선)을 _back 그림으로 쓴다
   { id: 'bait_booth', name: '미끼 부스', desc: '좋은 미끼와 도구로 모든 희귀 확률이 올라요.', cost: DECOR_BALANCE.bait_booth.cost, footprint: { w: 1, h: 1 }, bonus_type: 'luck', bonus_value: DECOR_BALANCE.bait_booth.bonus_value, bonus_target: 'all' },
   { id: 'fish_statue', name: '주인공 석상', desc: '섬을 가꾼 주인공을 기리는 석상. 속도·가치·희귀가 모두 올라요.', cost: DECOR_BALANCE.fish_statue.cost, footprint: { w: 1, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.fish_statue.bonus_value, bonus_target: 'all', extra_bonuses: [{ type: 'value', value: DECOR_EXTRA_BALANCE.fish_statue.value! }, { type: 'luck', value: DECOR_EXTRA_BALANCE.fish_statue.luck! }] },
   // 거북이 보부상 장식 (2026-12-03) — 보부상 상점에서만 산다. 보너스 없는 순수 장식 (bonus_* 는 형식만 맞춘 값)
-  { id: 'fence', name: '나무 울타리', desc: '섬 둘레를 아기자기하게 꾸며 주는 울타리예요.', cost: DECOR_BALANCE.fence.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.fence.bonus_value, bonus_target: 'all', peddler: true },
+  { id: 'fence', name: '나무 울타리', desc: '섬 둘레를 아기자기하게 꾸며 주는 울타리예요.', cost: DECOR_BALANCE.fence.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.fence.bonus_value, bonus_target: 'all', peddler: true, front_only: true }, // 앞뒤가 같아 _back 없이 앞면·앞면 반전만 쓴다 (2026-12-07)
+  // 모서리 울타리 (2026-12-07): 좌·우로 늘어선 울타리를 모서리에서 잇는다. 앞·뒤는 반전으로 만들 수 없어 앞·뒤·옆 3장을 쓴다 (four_sprites)
+  { id: 'fence_corner', name: '모서리 울타리', desc: '울타리가 꺾이는 모서리를 이어 줘요. 돌리면 ㄴ자·ㄱ자로 바뀌어요.', cost: DECOR_BALANCE.fence_corner.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.fence_corner.bonus_value, bonus_target: 'all', peddler: true, four_sprites: true },
   { id: 'bush_small', name: '작은 수풀', desc: '동글동글한 풀숲. 빈자리를 초록으로 채워요.', cost: DECOR_BALANCE.bush_small.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.bush_small.bonus_value, bonus_target: 'all', peddler: true },
-  { id: 'flower_tree', name: '꽃나무', desc: '분홍 꽃이 활짝 핀 나무. 꽃잎이 살랑살랑 떨어져요.', cost: DECOR_BALANCE.flower_tree.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.flower_tree.bonus_value, bonus_target: 'all', peddler: true },
+  { id: 'flower_tree', name: '귤나무', desc: '주황빛 귤이 주렁주렁 열린 나무. 상큼한 향이 퍼져요.', cost: DECOR_BALANCE.flower_tree.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.flower_tree.bonus_value, bonus_target: 'all', peddler: true },
   { id: 'apple_tree', name: '사과나무', desc: '빨간 사과가 주렁주렁 열린 나무예요.', cost: DECOR_BALANCE.apple_tree.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.apple_tree.bonus_value, bonus_target: 'all', peddler: true },
+  // 모닥불 (2026-12-08): 처음 맵에 있던 고정 소품을 보부상 장식으로 옮겼다. 둥근 모양이라 앞면 1장으로 4방향 (불꽃은 renderer 에서 흔들어 그림)
+  { id: 'campfire', name: '모닥불', desc: '타닥타닥 불꽃이 흔들리는 모닥불. 캠프장 분위기가 살아나요.', cost: DECOR_BALANCE.campfire.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.campfire.bonus_value, bonus_target: 'all', peddler: true, front_only: true },
 ];
 
 export const DECOR_MAP: Record<string, DecorDef> = Object.fromEntries(DECOR_DEFS.map((def) => [def.id, def]));

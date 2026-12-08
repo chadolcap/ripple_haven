@@ -51,7 +51,8 @@ T('자동을 켜면 그 동물이 처음 3시간을 받고, 동물마다 따로 
   const save = game.save;
   Expect(GetSpotHelper(save, 'dock') === 'rabbit', '나무 부두 = 토끼');
   Near(save.helpers.rabbit.work_left_sec, HELPER_ENERGY_BALANCE.start_sec, 1e-6, '토끼 처음 3시간');
-  const worked = HELPER_ENERGY_BALANCE.start_sec / 2; // 처음 시간의 절반만 일한다 (수치가 바뀌어도 잠들지 않게)
+  // 처음 시간의 절반만 일한다 (수치가 바뀌어도 잠들지 않게). 너무 오래 돌리면 가방이 차서 자동이 쉬므로 10분까지만
+  const worked = Math.min(HELPER_ENERGY_BALANCE.start_sec / 2, 10 * 60);
   Run(game, worked);
   Near(save.helpers.rabbit.work_left_sec, HELPER_ENERGY_BALANCE.start_sec - worked, 0.5, '토끼만 줄어듦');
   Expect(!save.helpers.squirrel.started && save.helpers.squirrel.work_left_sec === 0, '다람쥐는 아직 일하지 않음');

@@ -1,6 +1,7 @@
-import type { LootEntry, SaveState } from '../core/types';
+import { PITY_BALANCE } from '../config/balance';
+import type { LootEntry, SaveState, SpotDef } from '../core/types';
 import { ITEM_MAP } from '../data/items';
-import { RecordAcquire, type AlmanacReward } from './almanacSystem';
+import { IsDiscovered, RecordAcquire, type AlmanacReward } from './almanacSystem';
 import { AddToBag } from './inventorySystem';
 
 /**
@@ -25,6 +26,28 @@ export function RollLoot(table: LootEntry[], luck: number = 0, rng: () => number
     }
   }
   return table[table.length - 1].item_id;
+}
+
+/**
+ * 스팟 획득물 굴림 + 전설 천장 (2026-12-07)
+ * - 그 스팟의 전설 중 도감에 없는 것이 있으면, 못 얻은 횟수를 save.legend_pity 에 센다
+ * - PITY_BALANCE.legendary_rolls 번째에는 그 전설로 확정하고 횟수를 0 으로 돌린다
+ * - 전설을 모두 얻은 스팟은 세지 않는다 (천장은 도감 완성 시간의 운 편차를 줄이는 장치)
+ */
+export function RollSpotLoot(save: SaveState, def: SpotDef, luck: number, rng: () => number = Math.random): string {
+  const missing = def.loot_table.find((e) => ITEM_MAP[e.item_id]?.rarity === 'legendary' && !IsDiscovered(save, e.item_id));
+  if (!missing) {
+    delete save.legend_pity[def.id];
+    return RollLoot(def.loot_table, luck, rng);
+  }
+  const count = (save.legend_pity[def.id] ?? 0) + 1;
+  const item_id = count >= PITY_BALANCE.legendary_rolls ? missing.item_id : RollLoot(def.loot_table, luck, rng);
+  if (ITEM_MAP[item_id]?.rarity === 'legendary') {
+    delete save.legend_pity[def.id];
+  } else {
+    save.legend_pity[def.id] = count;
+  }
+  return item_id;
 }
 
 /** 드롭 풀의 아이템별 확률 (0~1). RollLoot 와 같은 가중치 규칙 — 도감 상세의 출현 확률 표시용 */

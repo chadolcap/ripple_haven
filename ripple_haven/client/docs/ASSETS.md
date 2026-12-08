@@ -10,7 +10,7 @@
 4. `ax`·`ay`는 PNG 왼쪽 위 기준 발 위치(게임 크기 단위)다. 캐릭터는 발끝, 소품은 바닥 중심에 맞춘다.
 5. 왼쪽을 보는 그림이면 `"facing": "left"`를 붙인다. 낚싯대 그림은 `"tip": [x, y]`(발 기준 낚싯대 끝)도 맞춘다.
 6. 직접 만든 그림에는 `"source": "custom"`을 붙인다. PNG 생성 도구(`tools/sprite-export.html`)가 덮어쓰지 않는다.
-7. 꾸미기는 앞면(`decor_{id}`)과 뒷면(`decor_{id}_back`) 두 장으로 회전 4방향을 만든다. 뒷면이 없으면 앞면을 쓴다.
+7. 꾸미기는 앞면(`decor_{id}`)과 뒷면(`decor_{id}_back`) 두 장으로 회전 4방향을 만든다. 뒷면이 없으면 앞면을 쓴다. 앞·뒤 모양이 같은 데코(해먹, `side_back`)는 뒷면 PNG 자리에 옆으로 돌린 모양을 그리고, 0·2 앞면 / 1·3 뒷면으로 좌우 반전 없이 쓴다. 앞뒤가 같은 데코(일자 울타리, `front_only`)는 뒷면 없이 앞면과 그 좌우 반전만 쓴다. 4방향이 모두 다른 데코(모서리 울타리, `four_sprites`)는 `decor_{id}`·`_r1`·`_back` 세 장을 회전 0·1·2에 쓰고, 회전 3은 `_r1`을 좌우 반전한다.
 
 키 규칙은 `src/render/assets.ts`의 `CharacterSpriteKey` / `TileSpriteKey` / `FaceSpriteKey` / `DecorSpriteId` / `FrameSpriteKey`, 아이템 아이콘은 `ItemDef.icon_key`에 있다.
 
@@ -61,44 +61,46 @@
 | `squirrel_inspect` | `characters/squirrel_inspect.png` | 38.4×37.1 | 22.3, 36.4 | 88×85 | 직접 제작 | 왼쪽을 봄 |
 | `turtle_idle` | `characters/turtle_idle.png` | 60×40 | 31, 34.5 | 198×132 | 직접 제작 | 왼쪽을 봄 |
 
-## 소품·꾸미기 — 65개
+## 소품·꾸미기 — 67개
 
 | spriteKey | 파일 | 게임 크기 (w×h) | 발 위치 (ax, ay) | PNG 픽셀 | 출처 | 비고 |
 | --- | --- | --- | --- | --- | --- | --- |
 | `bobber` | `props/bobber.png` | 10×10 | 5, 8 | 20×20 | 코드 생성 |  |
 | `bucket` | `props/bucket.png` | 24×33 | 12, 27 | 48×66 | 코드 생성 |  |
 | `bush` | `props/bush.png` | 42×35 | 21, 26 | 84×70 | 코드 생성 |  |
-| `bush_flower` | `props/bush_flower.png` | 42×35 | 21, 26 | 84×70 | 코드 생성 |  |
-| `campfire_base` | `props/campfire_base.png` | 70×70 | 35, 41 | 140×140 | 코드 생성 |  |
-| `campfire_flame` | `props/campfire_flame.png` | 13×23 | 6.5, 23 | 26×46 | 코드 생성 |  |
-| `decor_apple_tree` | `props/decor_apple_tree.png` | 20×38.5 | 10, 32.5 | 40×77 | 코드 생성 |  |
-| `decor_apple_tree_back` | `props/decor_apple_tree_back.png` | 20×38.5 | 10, 32.5 | 40×77 | 코드 생성 |  |
+| `bush_flower` | `props/bush_flower.png` | 42×35 | 21, 26 | 79×62 | 코드 생성 |  |
+| `decor_apple_tree` | `props/decor_apple_tree.png` | 20×38.5 | 10, 32.5 | 130×130 | 코드 생성 |  |
+| `decor_apple_tree_back` | `props/decor_apple_tree_back.png` | 20×38.5 | 10, 32.5 | 130×130 | 코드 생성 |  |
 | `decor_bait_booth` | `props/decor_bait_booth.png` | 67.5×60.5 | 34, 45 | 135×121 | 코드 생성 |  |
 | `decor_bait_booth_back` | `props/decor_bait_booth_back.png` | 67×55.5 | 33.5, 39.5 | 134×111 | 코드 생성 |  |
-| `decor_bench` | `props/decor_bench.png` | 45×50 | 22.5, 37 | 90×100 | 코드 생성 |  |
-| `decor_bench_back` | `props/decor_bench_back.png` | 45×43.5 | 22.5, 30.5 | 90×87 | 코드 생성 |  |
-| `decor_bush_small` | `props/decor_bush_small.png` | 36×28 | 18, 20 | 72×56 | 코드 생성 |  |
-| `decor_bush_small_back` | `props/decor_bush_small_back.png` | 36×28 | 18, 20 | 72×56 | 코드 생성 |  |
+| `decor_bench` | `props/decor_bench.png` | 60×60 | 36.9, 43.5 | 138×138 | 직접 제작 |  |
+| `decor_bench_back` | `props/decor_bench_back.png` | 60×60 | 24.8, 47.6 | 138×138 | 직접 제작 |  |
+| `decor_bush_small` | `props/decor_bush_small.png` | 36×28 | 18, 20 | 130×104 | 코드 생성 |  |
+| `decor_bush_small_back` | `props/decor_bush_small_back.png` | 36×28 | 18, 20 | 130×104 | 코드 생성 |  |
+| `decor_campfire` | `props/decor_campfire.png` | 48.4×48.4 | 24.2, 36.5 | 79×79 | 직접 제작 |  |
+| `decor_campfire_flam` | `props/decor_campfire_flam.png` | 48.4×48.4 | 24.2, 36.5 | 79×79 | 직접 제작 |  |
 | `decor_fence` | `props/decor_fence.png` | 50×46 | 25, 35 | 100×92 | 코드 생성 |  |
-| `decor_fence_back` | `props/decor_fence_back.png` | 50×46 | 25, 35 | 100×92 | 코드 생성 |  |
-| `decor_fish_statue` | `props/decor_fish_statue.png` | 48×72 | 24, 60 | 96×144 | 직접 제작 |  |
-| `decor_fish_statue_back` | `props/decor_fish_statue_back.png` | 48×72 | 24, 60 | 96×144 | 직접 제작 |  |
+| `decor_fence_corner` | `props/decor_fence_corner.png` | 42×45.5 | 21, 28 | 84×91 | 코드 생성 |  |
+| `decor_fence_corner_back` | `props/decor_fence_corner_back.png` | 43×40 | 21.5, 35 | 86×80 | 코드 생성 |  |
+| `decor_fence_corner_r1` | `props/decor_fence_corner_r1.png` | 42.5×46 | 34, 35 | 85×92 | 코드 생성 |  |
+| `decor_fish_statue` | `props/decor_fish_statue.png` | 48×72 | 24, 60 | 96×140 | 직접 제작 |  |
+| `decor_fish_statue_back` | `props/decor_fish_statue_back.png` | 48×72 | 24, 60 | 96×140 | 직접 제작 |  |
 | `decor_fish_trap` | `props/decor_fish_trap.png` | 37×31.5 | 18.5, 22 | 74×63 | 코드 생성 |  |
 | `decor_fish_trap_back` | `props/decor_fish_trap_back.png` | 41.5×31 | 23, 21.5 | 83×62 | 코드 생성 |  |
-| `decor_flower_bed` | `props/decor_flower_bed.png` | 51×40 | 25.5, 26.5 | 102×80 | 코드 생성 |  |
-| `decor_flower_bed_back` | `props/decor_flower_bed_back.png` | 51×40 | 25.5, 26.5 | 102×80 | 코드 생성 |  |
-| `decor_flower_tree` | `props/decor_flower_tree.png` | 20×38.5 | 10, 32.5 | 40×77 | 코드 생성 |  |
-| `decor_flower_tree_back` | `props/decor_flower_tree_back.png` | 20×38.5 | 10, 32.5 | 40×77 | 코드 생성 |  |
-| `decor_hammock` | `props/decor_hammock.png` | 70×62 | 35, 47 | 140×124 | 코드 생성 |  |
-| `decor_hammock_back` | `props/decor_hammock_back.png` | 70×62 | 35, 47 | 140×124 | 코드 생성 |  |
-| `decor_lantern` | `props/decor_lantern.png` | 37×50 | 11, 44 | 74×100 | 코드 생성 |  |
-| `decor_lantern_back` | `props/decor_lantern_back.png` | 37×53 | 26, 47 | 74×106 | 코드 생성 |  |
-| `decor_mailbox` | `props/decor_mailbox.png` | 32×53 | 13, 46 | 64×106 | 코드 생성 |  |
-| `decor_mailbox_back` | `props/decor_mailbox_back.png` | 32×53 | 19, 46 | 64×106 | 코드 생성 |  |
+| `decor_flower_bed` | `props/decor_flower_bed.png` | 51×40 | 25.5, 26.5 | 102×69 | 코드 생성 |  |
+| `decor_flower_bed_back` | `props/decor_flower_bed_back.png` | 51×40 | 25.5, 26.5 | 102×69 | 코드 생성 |  |
+| `decor_flower_tree` | `props/decor_flower_tree.png` | 20×38.5 | 10, 32.5 | 130×130 | 직접 제작 |  |
+| `decor_flower_tree_back` | `props/decor_flower_tree_back.png` | 20×38.5 | 10, 32.5 | 130×130 | 직접 제작 |  |
+| `decor_hammock` | `props/decor_hammock.png` | 70×62 | 35, 47 | 117×128 | 직접 제작 |  |
+| `decor_hammock_back` | `props/decor_hammock_back.png` | 70×62 | 35, 47 | 117×128 | 직접 제작 |  |
+| `decor_lantern` | `props/decor_lantern.png` | 37×50 | 11, 44 | 72×112 | 코드 생성 |  |
+| `decor_lantern_back` | `props/decor_lantern_back.png` | 37×53 | 26, 47 | 72×112 | 코드 생성 |  |
+| `decor_mailbox` | `props/decor_mailbox.png` | 32×53 | 13, 46 | 59×109 | 코드 생성 |  |
+| `decor_mailbox_back` | `props/decor_mailbox_back.png` | 32×53 | 19, 46 | 59×114 | 코드 생성 |  |
 | `decor_sandcastle` | `props/decor_sandcastle.png` | 46×49 | 23, 38 | 92×98 | 코드 생성 |  |
 | `decor_sandcastle_back` | `props/decor_sandcastle_back.png` | 49.5×49 | 26.5, 38 | 99×98 | 코드 생성 |  |
-| `decor_signpost` | `props/decor_signpost.png` | 34×43.5 | 17, 38 | 68×87 | 코드 생성 |  |
-| `decor_signpost_back` | `props/decor_signpost_back.png` | 34×43.5 | 17, 38 | 68×87 | 코드 생성 |  |
+| `decor_signpost` | `props/decor_signpost.png` | 34×43.5 | 17, 38 | 52×85 | 코드 생성 |  |
+| `decor_signpost_back` | `props/decor_signpost_back.png` | 34×43.5 | 17, 38 | 52×85 | 코드 생성 |  |
 | `decor_tent_blue` | `props/decor_tent_blue.png` | 71.5×62 | 32.5, 45 | 423×367 | 직접 제작 |  |
 | `decor_tent_blue_back` | `props/decor_tent_blue_back.png` | 71.5×62 | 32.5, 45 | 423×367 | 직접 제작 |  |
 | `decor_tent_orange` | `props/decor_tent_orange.png` | 71.5×62 | 32.5, 45 | 423×367 | 직접 제작 |  |
@@ -106,19 +108,19 @@
 | `decor_tent_yellow` | `props/decor_tent_yellow.png` | 71.5×62 | 32.5, 45 | 423×367 | 직접 제작 |  |
 | `decor_tent_yellow_back` | `props/decor_tent_yellow_back.png` | 71.5×62 | 32.5, 45 | 423×367 | 직접 제작 |  |
 | `dock` | `props/dock.png` | 66×40.5 | 33, 17 | 132×81 | 코드 생성 |  |
-| `fish_shop_back` | `props/fish_shop_back.png` | 130×116.5 | 65, 90.5 | 260×233 | 코드 생성 |  |
-| `fish_shop_front` | `props/fish_shop_front.png` | 75.5×56.5 | 46.5, 33 | 151×113 | 코드 생성 |  |
+| `fish_shop_back` | `props/fish_shop_back.png` | 59×106 | 30, 82.5 | 118×212 | 직접 제작 |  |
+| `fish_shop_front` | `props/fish_shop_front.png` | 59×68.5 | 30, 38.5 | 118×137 | 직접 제작 |  |
 | `flower_pink` | `props/flower_pink.png` | 14×21 | 7, 19 | 28×42 | 코드 생성 |  |
 | `flower_purple` | `props/flower_purple.png` | 14×21 | 7, 19 | 28×42 | 코드 생성 |  |
 | `flower_red` | `props/flower_red.png` | 14×21 | 7, 19 | 28×42 | 코드 생성 |  |
 | `flower_yellow` | `props/flower_yellow.png` | 14×21 | 7, 19 | 28×42 | 코드 생성 |  |
-| `general_store_back` | `props/general_store_back.png` | 130×116.5 | 65, 90.5 | 260×233 | 코드 생성 |  |
-| `general_store_front` | `props/general_store_front.png` | 75.5×56.5 | 46.5, 33 | 151×113 | 코드 생성 |  |
-| `mushroom_orange` | `props/mushroom_orange.png` | 22×23 | 11, 19 | 44×46 | 코드 생성 |  |
+| `general_store_back` | `props/general_store_back.png` | 59×106 | 30, 82.5 | 118×212 | 직접 제작 |  |
+| `general_store_front` | `props/general_store_front.png` | 59×68.5 | 30, 38.5 | 118×137 | 직접 제작 |  |
+| `mushroom_orange` | `props/mushroom_orange.png` | 44×34.2 | 22, 29.3 | 108×84 | 직접 제작 |  |
 | `mushroom_red` | `props/mushroom_red.png` | 22×23 | 11, 19 | 44×46 | 코드 생성 |  |
 | `pine_dark` | `props/pine_dark.png` | 48×82.5 | 24, 73.5 | 81×117 | 코드 생성 |  |
 | `pine_light` | `props/pine_light.png` | 48×82.5 | 24, 73.5 | 90×139 | 코드 생성 |  |
-| `rock` | `props/rock.png` | 38×30.5 | 19, 23 | 76×61 | 코드 생성 |  |
+| `rock` | `props/rock.png` | 38×30.5 | 19, 23 | 125×104 | 코드 생성 |  |
 | `shadow` | `props/shadow.png` | 34×14 | 17, 7 | 68×28 | 코드 생성 |  |
 | `shell_peach` | `props/shell_peach.png` | 14×8.5 | 1, 5 | 28×17 | 코드 생성 |  |
 | `shell_pink` | `props/shell_pink.png` | 14×8.5 | 1, 5 | 28×17 | 코드 생성 |  |
@@ -191,7 +193,7 @@
 | `whale_shark` | `icons/items/whale_shark.png` | 128×128 | 고래상어 (`whale_shark`) |
 | `wildflower` | `icons/items/wildflower.png` | 128×128 | 들꽃 (`wildflower`) |
 
-## UI 아이콘 — 65개
+## UI 아이콘 — 70개
 
 128×128 PNG, 투명 배경. 화면에서는 16~48px로 줄여 그린다.
 
@@ -257,8 +259,13 @@
 | `unlock` | `icons/ui/unlock.png` | 128×128 |  |
 | `upgrade` | `icons/ui/upgrade.png` | 128×128 |  |
 | `upgrade_auto` | `icons/ui/upgrade_auto.png` | 128×128 |  |
+| `upgrade_axe` | `icons/ui/upgrade_axe.png` | 128×128 |  |
 | `upgrade_bag` | `icons/ui/upgrade_bag.png` | 128×128 |  |
+| `upgrade_haggle_fish` | `icons/ui/upgrade_haggle_fish.png` | 128×128 |  |
+| `upgrade_haggle_general` | `icons/ui/upgrade_haggle_general.png` | 128×128 |  |
+| `upgrade_net` | `icons/ui/upgrade_net.png` | 128×128 |  |
 | `upgrade_rest` | `icons/ui/upgrade_rest.png` | 128×128 |  |
+| `upgrade_rod` | `icons/ui/upgrade_rod.png` | 128×128 |  |
 | `upgrade_tool` | `icons/ui/upgrade_tool.png` | 128×128 |  |
 | `upgrade_value` | `icons/ui/upgrade_value.png` | 128×128 |  |
 | `warning` | `icons/ui/warning.png` | 128×128 |  |

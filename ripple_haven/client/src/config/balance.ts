@@ -25,9 +25,9 @@ export const SPOT_BALANCE: Record<string, SpotBalance> = {
   flower_bush: { duration: 6, unlock_cost: 0 },
   rocky_shore: { duration: 11, unlock_cost: 150 },
   dock: { duration: 8, unlock_cost: 0 }, // 나무 부두 — 시작 낚시터 (구 해안 절벽 역할)
-  lumber: { duration: 16, unlock_cost: 2000 }, // 벌목 터 — 부두와 침엽수 숲 사이의 중반 목표
-  pine_forest: { duration: 18, unlock_cost: 5000 },
-  beach: { duration: 24, unlock_cost: 20000 },
+  lumber: { duration: 14, unlock_cost: 2000 }, // 벌목 터 — 부두와 침엽수 숲 사이의 중반 목표 (2026-12-07: 16 → 14초)
+  pine_forest: { duration: 14, unlock_cost: 5000 }, // 2026-12-07: 18 → 14초 (늦게 여는 스팟의 분당 수익이 더 낮던 문제. 비싼 스팟이 더 짧아지지 않게 벌목장과 같게)
+  beach: { duration: 16, unlock_cost: 20000 }, // 2026-12-07: 24 → 16초 (같은 이유)
 };
 
 /** 수동 조작 */
@@ -38,22 +38,35 @@ export const TAP_BALANCE = {
 
 // ── 업그레이드 ──
 
+/**
+ * 도구 손질 효과 (낚싯대·채집망·도끼 공통) — 각 도구는 자기 스팟 종류에만 적용된다
+ * 2026-12-08: 하나였던 「도구 손질」을 낚시·채집·벌목 도구 3개로 분리
+ */
+export const TOOL_EFFECT = {
+  duration_mul_per_level: 0.95, // 레벨마다 소요 시간 ×0.95
+  min_duration_mul: 0.36, // 0.95^20 ≈ 0.358 — 최대 레벨에서 정확히 하한에 닿도록 맞춤
+  luck_per_level: 0.02, // 레벨마다 희귀 이상 가중치 +2% (데코·도감 희귀 보너스에 더해짐)
+} as const;
+
+/**
+ * 흥정 효과 (생선가게·잡화점 공통) — 생선가게 흥정은 어종, 잡화점 흥정은 채집물·목재 판매가에 적용된다
+ * 2026-12-08: 하나였던 「흥정 솜씨」를 상점 2곳으로 분리
+ */
+export const HAGGLE_EFFECT = {
+  value_add_per_level: 0.15, // 레벨마다 판매가 +15% (선형 → 레벨이 오를수록 상대 이득이 줄어 자연스럽게 감속)
+} as const;
+
 /** 비용 = floor(base_cost × cost_growth ^ 현재 레벨) */
 export const UPGRADE_BALANCE = {
-  tool: {
-    base_cost: 20,
-    cost_growth: 1.62,
-    max_level: 20,
-    duration_mul_per_level: 0.95, // 레벨마다 소요 시간 ×0.95
-    min_duration_mul: 0.36, // 0.95^20 ≈ 0.358 — 최대 레벨에서 정확히 하한에 닿도록 맞춤
-    luck_per_level: 0.02, // 레벨마다 희귀 이상 가중치 +2% (데코·도감 희귀 보너스에 더해짐)
-  },
-  value: {
-    base_cost: 30,
-    cost_growth: 1.42,
-    max_level: 50,
-    value_add_per_level: 0.15, // 레벨마다 판매가 +15% (선형 → 레벨이 오를수록 상대 이득이 줄어 자연스럽게 감속)
-  },
+  // 도구 3종 (2026-12-08 분리) — 예전 도구 손질(20 G, ×1.62, 최대 20)은 모든 스팟에 적용되었다.
+  //   낚싯대 + 채집망 두 개를 같은 레벨로 사면 예전 도구 손질과 값이 같도록 첫 값을 반(10 G)으로 나눴다 (증가율은 그대로).
+  //   도끼는 벌목장(2,000 G) 한 곳뿐이라 따로 매기는 추가 투자 — 첫 값은 높고 증가율은 낮게 (최대까지 약 23만 G)
+  rod: { base_cost: 10, cost_growth: 1.62, max_level: 20 }, // 낚싯대 손질 — 낚시 스팟 3곳
+  net: { base_cost: 10, cost_growth: 1.62, max_level: 20 }, // 채집망 손질 — 채집 스팟 3곳
+  axe: { base_cost: 10, cost_growth: 1.62, max_level: 20 }, // 도끼 손질 — 벌목장 1곳
+  // 흥정 2종 (2026-12-08 분리) — 예전 흥정 솜씨(30 G, ×1.42, 최대 50). 두 상점을 같은 레벨로 사면 예전과 같은 값 (첫 값 15 G씩)
+  haggle_fish: { base_cost: 15, cost_growth: 1.42, max_level: 50 }, // 생선가게 흥정 — 어종
+  haggle_general: { base_cost: 15, cost_growth: 1.42, max_level: 50 }, // 잡화점 흥정 — 채집물·목재
   auto: {
     base_cost: 60,
     cost_growth: 2.9,
@@ -62,7 +75,7 @@ export const UPGRADE_BALANCE = {
     delay_mul_per_level: 0.85,
     min_delay_sec: 0.8,
     slots_per_level: 1,
-    max_slots: 6, // Lv6 에 슬롯 6개, Lv7~8 은 수령 대기만 줄어든다
+    max_slots: 7, // Lv7 에 슬롯 7개 (스팟 7곳 = 도우미 7마리 모두 배치), Lv8 은 수령 대기만 줄어든다 (2026-12-07: 6 → 7)
   },
   rest: {
     base_cost: 800,
@@ -81,8 +94,8 @@ export const UPGRADE_BALANCE = {
 // ── 가방 · 생선가게 · 잡화점 (12차) ──
 
 export const BAG_BALANCE = {
-  base_capacity: 40, // 처음 가방 용량 (아이템 총 수량 기준)
-  overflow_sell_ratio: 0.5, // 가방이 가득 찼을 때 넘친 아이템을 평소 단가(이벤트 배율 제외)의 이 비율로 즉시 판매
+  base_capacity: 60, // 처음 가방 용량 (아이템 총 수량 기준) — 2026-12-07: 40 → 60 (자동 슬롯 2개만 돌려도 금방 차서)
+  overflow_sell_ratio: 0.25, // 가방이 가득 찼을 때 넘친 아이템을 평소 단가(이벤트 배율 제외)의 이 비율로 즉시 판매 (2026-12-08: 0.5 → 0.25 — 방치 이득은 작게, 가방을 비우러 들를 이유는 느슨하게 남긴다)
 };
 
 // ── 아이템 · 드롭 ──
@@ -98,17 +111,19 @@ export const RARITY_WEIGHT: Record<Rarity, number> = {
 /** 아이템 기본 판매가(골드) — 업그레이드·꾸미기·도감 가치 배율이 곱해진다 */
 export const ITEM_VALUE: Record<string, number> = {
   // 어종
-  minnow: 4, crucian: 6, shrimp: 5, mackerel: 7, flatfish: 8, crab: 9,
+  // 2026-12-07: 늦게 여는 스팟의 일반 아이템을 올림 (일반은 희귀 22 G 보다 싸게 유지) — 고등어 7→10, 가자미 8→13, 꽃게 9→16
+  minnow: 4, crucian: 6, shrimp: 5, mackerel: 10, flatfish: 13, crab: 16,
   trout: 26, salmon: 34, pufferfish: 30, squid: 38,
   golden_carp: 160, octopus: 190,
   whale_shark: 900,
   // 채집물
-  wildflower: 3, pebble: 3, shell: 5, acorn: 4, mushroom: 6, snail: 5,
+  // 2026-12-07: 조약돌 3→8, 조개 5→12, 도토리 4→15, 숲 버섯 6→16
+  wildflower: 3, pebble: 8, shell: 12, acorn: 15, mushroom: 16, snail: 5,
   clover: 24, ladybug: 22, butterfly: 30, starfish: 28, feather: 26,
   stag_beetle: 150, crystal_pebble: 170,
   rainbow_mushroom: 800,
   // 목재 (벌목)
-  twig: 5, pinecone: 6, log: 8,
+  twig: 13, pinecone: 15, log: 16, // 2026-12-07: 5·6·8 → 13·15·16
   resin: 30, bird_nest: 34,
   amber: 190,
   golden_ring: 900,
@@ -208,9 +223,11 @@ export const DECOR_BALANCE: Record<string, { cost: number; bonus_value: number }
   fish_statue: { cost: 60000, bonus_value: 0.05 }, // 주인공 석상 — 전체 속도 (가치·희귀는 아래 DECOR_EXTRA_BALANCE)
   // 거북이 보부상 장식 (2026-12-03) — 기능 없는 순수 장식이라 저렴하게. 보너스 0
   fence: { cost: 50, bonus_value: 0 }, // 울타리 1×1
+  fence_corner: { cost: 50, bonus_value: 0 }, // 모서리 울타리 1×1 (2026-12-07) — 울타리와 같은 값
   bush_small: { cost: 80, bonus_value: 0 }, // 작은 수풀 1×1
-  flower_tree: { cost: 300, bonus_value: 0 }, // 꽃나무 1×1
+  flower_tree: { cost: 300, bonus_value: 0 }, // 귤나무 1×1 (2026-12-08: 꽃나무 → 귤나무, id 는 세이브 호환을 위해 유지)
   apple_tree: { cost: 500, bonus_value: 0 }, // 사과나무 1×1
+  campfire: { cost: 400, bonus_value: 0 }, // 모닥불 1×1 (2026-12-08: 맵 고정 소품 → 보부상 장식)
 };
 
 /** 보너스가 여러 개인 데코의 추가 보너스 값 */
@@ -261,6 +278,14 @@ export const OFFLINE_BALANCE = {
   efficiency: 0.8, // 오프라인 효율 (1.0 = 접속 중과 같음)
 };
 
+/**
+ * 전설 천장 (2026-12-07) — 전설은 확률이 매우 낮아(최대 약 3,200번에 1개) 도감 완성 시간이 크게 벌어진다.
+ * 도감에 아직 없는 전설은 그 스팟에서 이 횟수만큼 못 얻으면 다음 획득물이 그 전설로 확정된다 (한 번 얻으면 천장 없음)
+ */
+export const PITY_BALANCE = {
+  legendary_rolls: 1500,
+};
+
 export const ECONOMY_BALANCE = {
   start_gold: 0,
 };
@@ -272,13 +297,13 @@ export const ECONOMY_BALANCE = {
  * 일하는 시간 순서: 일반 아이템 < 희귀 < 에픽 < 보부상 특제 사료 (전설은 먹이로 쓰지 않는다)
  */
 export const HELPER_ENERGY_BALANCE = {
-  // ※ 테스트용 짧은 시간 (2026-12-04) — 원래 값: start 3시간 · 일반 3시간 · 희귀 6시간 · 에픽 12시간
-  start_sec: 10 * 60, // 처음 일을 시작할 때 받는 일하는 시간
-  feed_sec: { common: 10 * 60, rare: 20 * 60, epic: 30 * 60 } as Partial<Record<Rarity, number>>, // 아이템 먹이 1개당
+  // 2026-12-07: 처음·일반 먹이를 오프라인 기본 상한(8시간)에 맞춤 (예전 3 · 3 · 6 · 12시간). 순서(일반 < 희귀 < 에픽 < 특제 사료)는 유지
+  start_sec: 8 * 3600, // 처음 일을 시작할 때 받는 일하는 시간
+  feed_sec: { common: 8 * 3600, rare: 12 * 3600, epic: 16 * 3600 } as Partial<Record<Rarity, number>>, // 아이템 먹이 1개당
   storage_capacity: 30, // 먹이 보관함에 넣어 둘 수 있는 아이템 먹이 수 (보부상 사료는 따로)
 };
 
 /** 거북이 보부상이 파는 먹이 (data/feeds.ts) */
 export const FEED_BALANCE: Record<string, { cost: number; work_sec: number }> = {
-  turtle_feed: { cost: 2000, work_sec: 60 * 60 }, // 거북이 특제 사료 (※ 테스트용 — 원래 값 24시간)
+  turtle_feed: { cost: 2000, work_sec: 24 * 3600 }, // 거북이 특제 사료
 };

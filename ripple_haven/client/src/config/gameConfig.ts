@@ -29,6 +29,7 @@ export const GAME_CONFIG = {
     tap_boost_ratio: TAP_BALANCE.boost_ratio, // 진행 중 탭 시 전체 소요 시간 대비 단축 비율
     marker_radius: 17, // 스팟 마커 반지름(화면 px) — 21 에서 20% 축소 (안쪽 아이콘도 같은 비율)
     marker_hit_radius: 30, // 마커 터치 판정 반지름(화면 px)
+    card_auto_close_ms: 10_000, // 스팟 정보 카드를 사용자가 닫지 않으면 이 시간 뒤 자동으로 닫는다 (카드를 누르면 다시 셈)
   },
 
   caretaker: {
@@ -50,7 +51,7 @@ export const GAME_CONFIG = {
 
   save: {
     key: 'ripple_haven_save_v1', // 키는 유지 (구버전 세이브를 그대로 읽어 마이그레이션)
-    version: 8, // v2: almanac / placed_decorations / decor_inventory, v3: pending_offline, v4: 도감 seen·last_acquired_at, v5: claimed_rewards, v6: 가방, v7: 생선가게·잡화점·이벤트 알림 (스시 식당 제거), v8: 동물 도우미 일하는 시간·배정표·먹이 보관함
+    version: 9, // v9: 도구 손질·흥정 솜씨 분리 (낚싯대·채집망·도끼, 생선가게·잡화점 흥정), v2: almanac / placed_decorations / decor_inventory, v3: pending_offline, v4: 도감 seen·last_acquired_at, v5: claimed_rewards, v6: 가방, v7: 생선가게·잡화점·이벤트 알림 (스시 식당 제거), v8: 동물 도우미 일하는 시간·배정표·먹이 보관함
     autosave_interval_ms: 5000,
     backup_key: 'ripple_haven_auto_backup', // 자동 백업 슬롯 (초기화·복원 직전, 주기적)
     corrupt_key: 'ripple_haven_corrupt', // 읽지 못한 원본 세이브 보관

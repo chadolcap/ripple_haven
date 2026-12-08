@@ -1,6 +1,7 @@
 import { BAG_BALANCE } from '../config/balance';
-import type { SaveState, UpgradeDef, UpgradeId } from '../core/types';
-import { UPGRADE_DEFS, UPGRADE_EFFECTS } from '../data/upgrades';
+import type { SaveState, SpotKind, UpgradeDef, UpgradeId } from '../core/types';
+import { SPOT_DEFS } from '../data/spots';
+import { HAGGLE_UPGRADE_BY_KIND, TOOL_UPGRADE_BY_KIND, UPGRADE_DEFS, UPGRADE_EFFECTS, UpgradeKinds } from '../data/upgrades';
 
 export const UPGRADE_MAP: Record<UpgradeId, UpgradeDef> = Object.fromEntries(
   UPGRADE_DEFS.map((def) => [def.id, def]),
@@ -8,6 +9,37 @@ export const UPGRADE_MAP: Record<UpgradeId, UpgradeDef> = Object.fromEntries(
 
 export function GetUpgradeLevel(save: SaveState, id: UpgradeId): number {
   return save.upgrades[id] ?? 0;
+}
+
+/**
+ * 이 업그레이드를 살 수 있는 상태인지 (2026-12-08)
+ * - 도구(낚싯대·채집망·도끼)·흥정(생선가게·잡화점)은 적용되는 스팟 종류의 스팟을 하나라도 열어야 산다
+ *   (예: 벌목장을 열기 전에는 도끼 손질을 살 수 없다)
+ * - 그 밖의 업그레이드는 언제나 가능
+ * 반환: 살 수 있으면 null, 아니면 먼저 열어야 할 스팟 이름 (그 종류에서 해금 비용이 가장 낮은 곳)
+ */
+export function GetUpgradeLockSpot(save: SaveState, id: UpgradeId): string | null {
+  const kinds = UpgradeKinds(id);
+  if (kinds.length === 0) {
+    return null;
+  }
+  const of_kind = SPOT_DEFS.filter((d) => kinds.includes(d.kind));
+  if (of_kind.some((d) => save.spots[d.id]?.unlocked)) {
+    return null;
+  }
+  const first = [...of_kind].sort((a, b) => a.unlock_cost - b.unlock_cost)[0];
+  return first ? first.name : null;
+}
+
+/** 잠긴 업그레이드 안내 문구 — 스팟 이름 끝 글자의 받침에 따라 을/를 (예: 「벌목장」을, 「나무 부두」를) */
+export function UpgradeLockText(spot_name: string): string {
+  const code = spot_name.charCodeAt(spot_name.length - 1) - 0xac00;
+  const has_final = code >= 0 && code <= 11171 && code % 28 !== 0;
+  return `「${spot_name}」${has_final ? '을' : '를'} 열면 살 수 있어요`;
+}
+
+export function IsUpgradeAvailable(save: SaveState, id: UpgradeId): boolean {
+  return GetUpgradeLockSpot(save, id) === null;
 }
 
 export function GetUpgradeCost(def: UpgradeDef, level: number): number {
@@ -44,8 +76,9 @@ export function CalcToolLuck(level: number): number {
   return Math.max(0, level) * UPGRADE_EFFECTS.tool.luck_per_level;
 }
 
-export function GetToolLuck(save: SaveState): number {
-  return CalcToolLuck(GetUpgradeLevel(save, 'tool'));
+/** 이 스팟 종류의 도구 레벨에 따른 희귀 보정 */
+export function GetToolLuck(save: SaveState, kind: SpotKind): number {
+  return CalcToolLuck(GetUpgradeLevel(save, TOOL_UPGRADE_BY_KIND[kind]));
 }
 
 /** 오프라인 상한 추가 시간(업그레이드분) */
@@ -58,12 +91,14 @@ export function CalcBagCapacity(level: number): number {
   return BAG_BALANCE.base_capacity + Math.max(0, level) * UPGRADE_EFFECTS.bag.capacity_per_level;
 }
 
-export function GetDurationMul(save: SaveState): number {
-  return CalcDurationMul(GetUpgradeLevel(save, 'tool'));
+/** 이 스팟 종류의 도구 레벨에 따른 시간 배율 */
+export function GetDurationMul(save: SaveState, kind: SpotKind): number {
+  return CalcDurationMul(GetUpgradeLevel(save, TOOL_UPGRADE_BY_KIND[kind]));
 }
 
-export function GetValueMul(save: SaveState): number {
-  return CalcValueMul(GetUpgradeLevel(save, 'value'));
+/** 이 스팟 종류 획득물의 흥정 레벨에 따른 판매가 배율 */
+export function GetValueMul(save: SaveState, kind: SpotKind): number {
+  return CalcValueMul(GetUpgradeLevel(save, HAGGLE_UPGRADE_BY_KIND[kind]));
 }
 
 export function GetAutoSlots(save: SaveState): number {
@@ -77,9 +112,12 @@ export function GetAutoDelaySec(save: SaveState): number {
 /** UI 표시용 효과 문구 */
 export function DescribeUpgradeEffect(id: UpgradeId, level: number): string {
   switch (id) {
-    case 'tool':
+    case 'rod':
+    case 'net':
+    case 'axe':
       return `시간 ×${CalcDurationMul(level).toFixed(2)} · 희귀 +${Math.round(CalcToolLuck(level) * 100)}%`;
-    case 'value':
+    case 'haggle_fish':
+    case 'haggle_general':
       return `가치 ×${CalcValueMul(level).toFixed(2)}`;
     case 'auto': {
       if (level <= 0) {

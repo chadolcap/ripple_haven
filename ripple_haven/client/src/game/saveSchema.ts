@@ -60,6 +60,7 @@ export function CreateDefaultSave(now: number): SaveState {
     helpers: CreateHelpers(),
     spot_helpers: CreateDefaultSpotHelpers(),
     feed_storage: {},
+    legend_pity: {},
     created_at: now,
     last_saved_at: now,
   };
@@ -446,7 +447,17 @@ export function MigrateSave(input: unknown, now: number): SaveState | null {
     last_saved_at: SafeNumber(raw.last_saved_at, 0) > 0 ? SafeNumber(raw.last_saved_at, now) : now,
   };
 
-  const raw_upgrades = (raw.upgrades ?? {}) as Partial<Record<UpgradeId, number>>;
+  const raw_upgrades = { ...((raw.upgrades ?? {}) as Partial<Record<UpgradeId | 'tool' | 'value', number>>) };
+  // v9 (2026-12-08): 도구 손질(tool) → 낚싯대·채집망·도끼, 흥정 솜씨(value) → 생선가게·잡화점 흥정으로 분리.
+  //   예전 레벨을 나뉜 업그레이드 모두에 그대로 이어 준다 (이미 모든 스팟·상점에 듣던 효과를 잃지 않도록)
+  for (const [old_id, new_ids] of [['tool', ['rod', 'net', 'axe']], ['value', ['haggle_fish', 'haggle_general']]] as const) {
+    const old_lv = raw_upgrades[old_id];
+    if (old_lv !== undefined) {
+      for (const id of new_ids) {
+        raw_upgrades[id] ??= old_lv;
+      }
+    }
+  }
   for (const def of UPGRADE_DEFS) {
     const lv = Math.floor(SafeNumber(raw_upgrades[def.id], 0));
     out.upgrades[def.id] = Math.max(0, Math.min(def.max_level, lv));
@@ -495,6 +506,12 @@ export function MigrateSave(input: unknown, now: number): SaveState | null {
   }
   NormalizeDecor(raw, out);
   NormalizeHelpers(raw, out);
+  // 전설 천장 횟수 (v8 안에서 추가한 선택 항목 — 없던 세이브는 0 부터)
+  for (const [id, n] of Object.entries(SafeCountMap((raw as { legend_pity?: unknown }).legend_pity))) {
+    if (out.spots[id] && n > 0) {
+      out.legend_pity[id] = Math.floor(n);
+    }
+  }
   out.claimed_rewards = NormalizeClaimedRewards(raw, out, now);
   SyncBagCapacity(out); // 용량은 저장값이 아니라 「큰 가방」 레벨로 다시 계산 (조작·이전 값 무시)
   if (SafeNumber(raw.version, 1) === 6) {

@@ -1,6 +1,7 @@
 import { GAME_CONFIG } from '../config/gameConfig';
 import type { BonusTarget, BonusType, DecorDef, PlacedDecor, SaveState, SpotKind } from '../core/types';
 import { BONUS_INFO, BONUS_TARGET_LABEL, DECOR_MAP } from '../data/decor';
+import { HAGGLE_UPGRADE_BY_KIND, TOOL_UPGRADE_BY_KIND } from '../data/upgrades';
 import { ALMANAC_REWARD_MAP } from './almanacSystem';
 import { CalcDurationMul, CalcRestHours, CalcToolLuck, CalcValueMul, GetUpgradeLevel } from './upgradeSystem';
 
@@ -42,8 +43,8 @@ export interface BonusCaps {
 }
 
 export interface UpgradeLevels {
-  tool: number;
-  value: number;
+  tool: number; // 이 스팟 종류의 도구 레벨 (낚싯대·채집망·도끼)
+  value: number; // 이 스팟 종류의 흥정 레벨 (생선가게·잡화점)
   rest: number;
 }
 
@@ -180,8 +181,8 @@ export function GetBonuses(save: SaveState, kind: SpotKind): BonusTotals {
 /** 업그레이드 + 데코·도감을 합친 최종 수치 */
 export function GetFinalStats(save: SaveState, kind: SpotKind): FinalStats {
   const levels: UpgradeLevels = {
-    tool: GetUpgradeLevel(save, 'tool'),
-    value: GetUpgradeLevel(save, 'value'),
+    tool: GetUpgradeLevel(save, TOOL_UPGRADE_BY_KIND[kind]), // 낚싯대·채집망·도끼 중 이 스팟 종류의 도구
+    value: GetUpgradeLevel(save, HAGGLE_UPGRADE_BY_KIND[kind]), // 생선가게·잡화점 흥정 중 이 스팟 종류 획득물을 사는 상점
     rest: GetUpgradeLevel(save, 'rest'),
   };
   return CalcFinalStats(levels, SumBonuses(save, kind));

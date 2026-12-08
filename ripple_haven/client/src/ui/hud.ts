@@ -47,7 +47,7 @@ import { HELPER_ENERGY_BALANCE } from '../config/balance';
 import { HELPER_NAME, type Game } from '../game/game';
 import { DecorSpriteId, HelperIconUrl, ItemIconUrl, SpriteUrl, UiIconUrl, UpgradeIconUrl } from '../render/assets';
 import { GetSpotDuration, GetSpotProgress, GetSpotRemainingSec } from '../game/spotSystem';
-import { DescribeUpgradeEffect, GetAutoDelaySec, GetUpgradeCost, GetValueMul } from '../game/upgradeSystem';
+import { DescribeUpgradeEffect, GetAutoDelaySec, GetUpgradeCost, GetUpgradeLockSpot, GetValueMul, UpgradeLockText } from '../game/upgradeSystem';
 import { PreviewUpgrade } from '../game/upgradePreview';
 import { EscapeHtml, FormatDuration, FormatNumber } from './format';
 import { FX_DENSITY_LABEL, VOLUME_STEPS, type ClientSettings, type FxDensity } from './settings';
@@ -171,6 +171,7 @@ export class Hud {
   private el_decor = Q<HTMLElement>('#decor-bar');
 
   private selected_spot_id: string | null = null;
+  private card_opened_at = 0; // 스팟 카드를 열거나 마지막으로 누른 시각 — GAME_CONFIG.spot.card_auto_close_ms 뒤 자동으로 닫는다
   private open_panel: PanelId | null = null;
   private card_key = '';
   private drawer_key = '';
@@ -268,6 +269,7 @@ export class Hud {
     Q<HTMLDivElement>('#chip-collect').addEventListener('click', () => this.ShowAlmanac());
 
     this.el_card.addEventListener('click', (e) => {
+      this.card_opened_at = Date.now(); // 카드를 만지는 동안은 자동으로 닫지 않도록 다시 센다
       const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]');
       if (!btn || btn.disabled || !this.selected_spot_id) {
         return;
@@ -302,6 +304,10 @@ export class Hud {
         // 가방 ↔ 먹이 보관함 (전부 = 옮길 수 있는 만큼)
         const count = btn.dataset.count === 'all' ? Number.MAX_SAFE_INTEGER : 1;
         this.cb.OnMoveFeed(btn.dataset.feedMove, count, btn.dataset.to === 'bag' ? 'bag' : 'storage');
+        this.Refresh();
+      } else if (btn.dataset.assignSpot) {
+        // 도우미 패널에서 쉬는 동물 다시 배치
+        this.cb.OnToggleAuto(btn.dataset.assignSpot);
         this.Refresh();
       } else if (btn.dataset.feedHelper) {
         this.ShowFeedModal(btn.dataset.feedHelper as HelperSpecies);
@@ -347,6 +353,7 @@ export class Hud {
 
   SelectSpot(id: string | null): void {
     this.selected_spot_id = id;
+    this.card_opened_at = Date.now();
     this.card_key = '';
     if (id && this.open_panel && window.matchMedia('(max-width: 899px)').matches) {
       // 모바일에서는 스팟 카드와 서랍이 겹치지 않도록 서랍을 닫는다
@@ -372,6 +379,9 @@ export class Hud {
     this.el_gold.textContent = FormatNumber(save.gold);
     const col = this.game.GetCollection();
     this.el_collect.textContent = `${col.found}/${col.total}`;
+    if (this.selected_spot_id && now - this.card_opened_at >= GAME_CONFIG.spot.card_auto_close_ms) {
+      this.cb.OnCloseSpotCard(); // 사용자가 닫지 않은 스팟 카드는 일정 시간 뒤 자동으로 닫는다 (main 에서 맵 선택도 함께 해제)
+    }
     this.UpdateCard(now);
     this.UpdateDrawer();
     this.UpdateDecorBar();
@@ -1080,8 +1090,16 @@ export class Hud {
       el.appendChild(btn);
       el.classList.add('has-action');
     }
+    // 2026-12-07: 상단 정보(골드·도감 수·버튼, 모바일 세로 제목 칸)를 가리지 않게 그 아래에 띄우고, 한 번에 2개까지만 보인다
+    let hud_bottom = 0;
+    document.querySelectorAll<HTMLElement>('#hud-top > *').forEach((child) => {
+      hud_bottom = Math.max(hud_bottom, child.getBoundingClientRect().bottom);
+    });
+    if (hud_bottom > 0) {
+      this.el_toasts.style.top = `${Math.round(hud_bottom + 8)}px`;
+    }
     this.el_toasts.appendChild(el);
-    while (this.el_toasts.children.length > 3) {
+    while (this.el_toasts.children.length > 2) {
       this.el_toasts.firstElementChild?.remove();
     }
     const life = opt.action ? 4200 : 2200;
@@ -1704,7 +1722,7 @@ export class Hud {
           <button class="btn ${st.auto ? 'btn-auto-on' : 'btn-plain'} wide" data-action="auto" ${can_assign ? '' : 'disabled'}>
             ${Img(HelperIconUrl(helper_id))} ${st.auto ? (asleep ? `${helper.name} 도우미 잠듦 (해제)` : `${helper.name} 도우미 일하는 중 (해제)`) : `${helper.name} 도우미 배치`}
           </button>
-          <div class="slot-info">자동 슬롯 ${usage.used}/${usage.total}${usage.total === 0 ? ' · 「동물 도우미」 업그레이드 필요' : ''}</div>
+          <div class="slot-info">자동 슬롯 ${usage.used}/${usage.total}${usage.total === 0 ? ' · 「동물 도우미」 업그레이드 필요' : !can_assign ? ' · 다른 스팟의 도우미를 해제하면 배치할 수 있어요' : ''}</div>
           ${asleep
             ? `<div class="helper-line asleep">${Img(UiIconUrl('sleep'))} <span>${helper.name}가 잠들었어요</span><button class="btn btn-primary mini" data-action="feed">${Img(UiIconUrl('feed'))} 먹이 주기</button></div>`
             : helper_state.started
@@ -1759,12 +1777,14 @@ export class Hud {
   /** 「도우미」 패널 — 동물 7마리 상태 + 먹이 보관함. 목록은 상태가 바뀔 때만, 남은 시간 글자는 매 틱 */
   private UpdateHelperPanel(): void {
     const save = this.game.save;
+    const usage = this.game.GetAutoUsage();
+    const slot_free = usage.used < usage.total; // 쉬는 동물을 다시 배치할 자동 슬롯이 남았는지
     const key = 'helper|' + HELPER_ORDER.map((h) => {
       const hs = GetHelperState(save, h);
       const spot = GetHelperSpot(save, h);
       const st = spot ? save.spots[spot] : null;
       return `${h}:${hs.started}:${hs.work_left_sec <= 0}:${spot}:${st?.unlocked}:${st?.auto}`;
-    }).join(',') + '|' + Object.entries(save.feed_storage).map(([k, v]) => `${k}:${v}`).join(',') + `|${CountEdibleInBag(save)}|${this.game.GetBagFree() > 0}`;
+    }).join(',') + '|' + Object.entries(save.feed_storage).map(([k, v]) => `${k}:${v}`).join(',') + `|${CountEdibleInBag(save)}|${this.game.GetBagFree() > 0}|${slot_free}`;
     if (key === this.drawer_key) {
       this.el_drawer_body.querySelectorAll<HTMLElement>('[data-helper-left]').forEach((el) => {
         el.textContent = FormatDuration(GetHelperState(save, el.dataset.helperLeft as HelperSpecies).work_left_sec);
@@ -1791,15 +1811,22 @@ export class Hud {
       } else if (st.auto && hs.started) {
         status = `${EscapeHtml(spot.name)}에서 일하는 중 · 남은 <b data-helper-left="${h}">${FormatDuration(hs.work_left_sec)}</b>`;
       } else if (hs.started) {
-        status = `쉬는 중 · 남은 <b data-helper-left="${h}">${FormatDuration(hs.work_left_sec)}</b> <span class="muted">(${EscapeHtml(spot.name)} 자동을 켜면 일해요)</span>`;
+        status = `쉬는 중 · 남은 <b data-helper-left="${h}">${FormatDuration(hs.work_left_sec)}</b> <span class="muted">(${EscapeHtml(spot.name)}에 배치하면 일해요)</span>`;
       } else {
         status = `<span class="muted">${EscapeHtml(spot.name)} · 아직 일한 적 없어요 (처음 ${FormatDuration(HELPER_ENERGY_BALANCE.start_sec)})</span>`;
+      }
+      // 해제해 쉬는 동물(잠든 채 해제한 동물 포함)은 여기서 바로 다시 배치한다 (스팟 카드의 「도우미 배치」와 같은 동작). 슬롯이 가득 차면 꺼 둔다
+      if (spot_id && st?.unlocked && !st.auto) {
+        if (!slot_free && usage.total > 0) {
+          status += `<div class="muted">자동 슬롯 ${usage.used}/${usage.total} · 다른 도우미를 해제하면 배치할 수 있어요</div>`;
+        }
+        action += `<button class="btn btn-auto-on mini" data-assign-spot="${spot_id}" ${slot_free ? '' : 'disabled'} title="${slot_free ? '' : `자동 슬롯이 가득 찼어요 (${usage.used}/${usage.total})`}">${Img(HelperIconUrl(h))} 배치</button>`;
       }
       return `
         <div class="helper-row ${IsHelperAsleep(save, h) ? 'asleep' : ''}">
           <span class="helper-face">${Img(HelperIconUrl(h))}</span>
           <div class="helper-info"><div class="helper-name">${info.name}</div><div class="helper-status">${status}</div></div>
-          ${action}
+          ${action ? `<span class="feed-move-btns">${action}</span>` : ''}
         </div>`;
     }).join('');
 
@@ -1858,7 +1885,10 @@ export class Hud {
         const cost = GetUpgradeCost(d, lv);
         // 다음 레벨에서 실제로 바뀌는 숫자 (예: 연못 6.2초 → 5.9초) + 요약 배지
         const preview = maxed ? null : PreviewUpgrade(save, d.id, lv);
-        const effect = preview
+        const lock_spot = maxed ? null : GetUpgradeLockSpot(save, d.id); // 적용되는 스팟을 아직 하나도 열지 않음 (2026-12-08)
+        const effect = lock_spot
+          ? `<span class="up-locked">${Img(UiIconUrl('lock'))} ${EscapeHtml(UpgradeLockText(lock_spot))}</span>`
+          : preview
           ? `<span class="up-gain">${EscapeHtml(preview.gain)}</span> ${EscapeHtml(preview.change)}`
           : `${DescribeUpgradeEffect(d.id, lv)} (최대)`;
         return `
@@ -1869,7 +1899,7 @@ export class Hud {
               <div class="up-desc">${EscapeHtml(d.desc)}</div>
               <div class="up-effect">${effect}</div>
             </div>
-            <button class="btn btn-buy" data-upgrade="${d.id}" ${maxed || save.gold < cost ? 'disabled' : ''}>
+            <button class="btn btn-buy" data-upgrade="${d.id}" ${maxed || lock_spot || save.gold < cost ? 'disabled' : ''}>
               ${maxed ? 'MAX' : `${Img(UiIconUrl('coin'))} ${FormatNumber(cost)}`}
             </button>
           </div>`;
@@ -1879,7 +1909,7 @@ export class Hud {
       this.el_drawer_body.innerHTML = `
         ${rows}
         <div class="up-summary">
-          가치 배율 ×${GetValueMul(save).toFixed(2)} ·
+          흥정 배율 생선가게 ×${GetValueMul(save, 'fishing').toFixed(2)} · 잡화점 ×${GetValueMul(save, 'gathering').toFixed(2)} ·
           자동 슬롯 ${usage.used}/${usage.total} ·
           자동 수령 ${Number.isFinite(delay) ? delay.toFixed(1) + '초' : '없음'}
         </div>
@@ -1891,7 +1921,7 @@ export class Hud {
       // 12차: 가방 재고를 상점별로 (수량 · 지금 단가 · 예상 총액) + 상점 바로가기. 이벤트 중이면 단가에 배율 반영
       const status = { fish: this.cb.GetShopStatus('fish'), general: this.cb.GetShopStatus('general') };
       const feed_free = GetFeedStorageFree(save);
-      const key = 'bag|' + Object.entries(save.inventory).map(([k, v]) => `${k}:${v}`).join(',') + `|${save.bagCapacity}|${save.upgrades.value}|${status.fish.multiplier}|${status.general.multiplier}|${feed_free}`;
+      const key = 'bag|' + Object.entries(save.inventory).map(([k, v]) => `${k}:${v}`).join(',') + `|${save.bagCapacity}|${save.upgrades.haggle_fish}|${save.upgrades.haggle_general}|${status.fish.multiplier}|${status.general.multiplier}|${feed_free}`;
       if (key === this.drawer_key) {
         return;
       }
@@ -1915,8 +1945,7 @@ export class Hud {
                 <div class="bag-price ${st.multiplier > 1 ? 'event' : ''}">${Img(UiIconUrl('coin'))}${FormatNumber(price)}</div>
                 ${IsEdibleItem(item.id)
                   ? `<div class="bag-feed" title="도우미 먹이 보관함으로 옮겨요 (+${FormatDuration(GetItemFeedSec(item.id))})">
-                      <button data-feed-move="${item.id}" data-to="storage" data-count="1" ${feed_free > 0 ? '' : 'disabled'}>${Img(UiIconUrl('feed'))}먹이로</button>
-                      <button data-feed-move="${item.id}" data-to="storage" data-count="all" ${feed_free > 0 && n > 1 ? '' : 'disabled'}>전부</button>
+                      <button data-feed-move="${item.id}" data-to="storage" data-count="1" ${feed_free > 0 ? '' : 'disabled'}>${Img(UiIconUrl('feed'))}먹이</button>
                     </div>`
                   : ''}
               </div>`;

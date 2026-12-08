@@ -48,7 +48,7 @@ lines.push('3. 가로세로 비율이 달라지면 게임이 가로폭을 자동
 lines.push('4. `ax`·`ay`는 PNG 왼쪽 위 기준 발 위치(게임 크기 단위)다. 캐릭터는 발끝, 소품은 바닥 중심에 맞춘다.');
 lines.push('5. 왼쪽을 보는 그림이면 `"facing": "left"`를 붙인다. 낚싯대 그림은 `"tip": [x, y]`(발 기준 낚싯대 끝)도 맞춘다.');
 lines.push('6. 직접 만든 그림에는 `"source": "custom"`을 붙인다. PNG 생성 도구(`tools/sprite-export.html`)가 덮어쓰지 않는다.');
-lines.push('7. 꾸미기는 앞면(`decor_{id}`)과 뒷면(`decor_{id}_back`) 두 장으로 회전 4방향을 만든다. 뒷면이 없으면 앞면을 쓴다.');
+lines.push('7. 꾸미기는 앞면(`decor_{id}`)과 뒷면(`decor_{id}_back`) 두 장으로 회전 4방향을 만든다. 뒷면이 없으면 앞면을 쓴다. 앞·뒤 모양이 같은 데코(해먹, `side_back`)는 뒷면 PNG 자리에 옆으로 돌린 모양을 그리고, 0·2 앞면 / 1·3 뒷면으로 좌우 반전 없이 쓴다. 앞뒤가 같은 데코(일자 울타리, `front_only`)는 뒷면 없이 앞면과 그 좌우 반전만 쓴다. 4방향이 모두 다른 데코(모서리 울타리, `four_sprites`)는 `decor_{id}`·`_r1`·`_back` 세 장을 회전 0·1·2에 쓰고, 회전 3은 `_r1`을 좌우 반전한다.');
 lines.push('');
 lines.push('키 규칙은 `src/render/assets.ts`의 `CharacterSpriteKey` / `TileSpriteKey` / `FaceSpriteKey` / `DecorSpriteId` / `FrameSpriteKey`, 아이템 아이콘은 `ItemDef.icon_key`에 있다.');
 lines.push('');

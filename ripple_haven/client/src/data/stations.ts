@@ -27,6 +27,7 @@ export interface StationDef {
   size: { w: number; h: number };
   flip: boolean;
   npc: { x: number; y: number };
+  npc_lift: number; // 주인을 화면에서 올려 그리는 높이(px) — 카운터에 가려지지 않게 (2026-12-04 직접 그린 상점 그림)
   approach: TilePos;
   marker_dx: number;
 }
@@ -43,10 +44,12 @@ export const STATION_DEFS: StationDef[] = [
     category_label: '어종',
     accent: '#3d8fd6',
     sprite: 'fish_shop',
-    origin: { col: 2, row: 6 }, // 섬 가운데를 바라보도록 뒤집어 1×2 칸 (2,6)~(2,7). 손님 쪽 = (3,6)~(3,7)
-    size: { w: 1, h: 2 },
+    // 2026-12-04: 1×2 → 1×1 칸 (2,7). 손님 쪽 (3,7) 은 그대로. 비운 (2,6) 은 꾸미기에 쓸 수 있다 (잡화점은 한 칸 띄운 (2,5))
+    origin: { col: 2, row: 7 }, // 섬 가운데를 바라보도록 뒤집음 (이전: 1×2 칸 (2,6)~(2,7))
+    size: { w: 1, h: 1 },
     flip: true,
-    npc: { x: 2.4, y: 7.05 },
+    npc: { x: 2.4, y: 7.55 }, // 칸 중심 (2.5, 7.5) 에서 카운터 뒤쪽
+    npc_lift: 16,
     approach: { col: 3, row: 7 },
     marker_dx: -26, // 오른쪽 위 스팟 마커와 겹치지 않게 왼쪽으로
   },
@@ -62,12 +65,15 @@ export const STATION_DEFS: StationDef[] = [
     accent: '#e0843f',
     sprite: 'general_store',
     // 12차: 꽃 화단이 있던 (7,3)~(8,3) → 맵 정리: 뒤쪽이 갈 수도 쓸 수도 없는 칸이라 위쪽 해안선 (7,1)~(8,1)에 붙임
-    origin: { col: 7, row: 1 },
-    size: { w: 2, h: 1 },
-    flip: false,
-    npc: { x: 8.05, y: 1.4 },
-    approach: { col: 7, row: 2 },
-    marker_dx: -30, // 오른쪽 옆 침엽수 숲 스팟 마커와 겹치지 않게 왼쪽으로
+    // 2026-12-04: 2×1 → 1×1 칸 (7,1) → 생선가게 뒤 (2,5) 로 옮김. 생선가게처럼 뒤집어 섬 가운데를 바라본다
+    // (2,6) 에 붙여 두면 앞쪽 생선가게 차양이 주인을 가려서 한 칸 띄웠다
+    origin: { col: 2, row: 5 }, // (이전: (2,6) → (7,1), 그 전 (7,1)~(8,1))
+    size: { w: 1, h: 1 },
+    flip: true,
+    npc: { x: 2.4, y: 5.55 }, // 칸 중심 (2.5, 5.5) 에서 카운터 뒤쪽 (생선가게와 같은 방향)
+    npc_lift: 16,
+    approach: { col: 3, row: 5 }, // 생선가게 손님 칸 (3,7) 에서 두 칸 위
+    marker_dx: 24, // 앞(왼쪽 아래) 생선가게 마커와 떨어지게 오른쪽으로
   },
 ];
 

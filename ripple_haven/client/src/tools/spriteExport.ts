@@ -6,7 +6,7 @@ import { ITEM_DEFS } from '../data/items';
 import { DOCK_Z, TILE_Z } from '../data/mapLayout';
 import { UPGRADE_DEFS } from '../data/upgrades';
 import { DECOR_DEFS } from '../data/decor';
-import { DecorSpriteId, SPRITE_MANIFEST_FILE, type SpriteInfo } from '../render/assets';
+import { DecorSpriteId, DecorTurnSpriteId, SPRITE_MANIFEST_FILE, type SpriteInfo } from '../render/assets';
 import { DrawAnimal, DrawCaretaker, type AnimalAction } from '../render/characters';
 import { EMOJI_FONT, FillClayCircle, FillEllipse, FillPolygon } from '../render/drawUtils';
 import {
@@ -18,6 +18,7 @@ import {
   DrawCampfireFlame,
   DrawDockTile,
   DrawFence,
+  DrawFenceCorner,
   DrawFishStatue,
   DrawFruitTree,
   DrawSmallBush,
@@ -132,8 +133,7 @@ AddJob('props', 'flower_purple', (ctx) => DrawFlower(ctx, 0, 0, '#b58cf0', 0));
 AddJob('props', 'flower_red', (ctx) => DrawFlower(ctx, 0, 0, '#ef5b5b', 0));
 AddJob('props', 'bush', (ctx) => DrawBush(ctx, 0, 0, 1, false, 0));
 AddJob('props', 'bush_flower', (ctx) => DrawBush(ctx, 0, 0, 1, true, 0));
-AddJob('props', 'campfire_base', (ctx) => DrawCampfireBase(ctx, 0, 0));
-AddJob('props', 'campfire_flame', (ctx) => DrawCampfireFlame(ctx, 0, 0, 1));
+// 모닥불은 직접 만든 decor_campfire · decor_campfire_flam (custom) 2장 프레임으로 그린다 — campfire_base/flame 은 2026-12-08 삭제
 AddJob('props', 'stump', (ctx) => DrawStump(ctx, 0, 0));
 AddJob('props', 'bucket', (ctx) => DrawBucket(ctx, 0, 0));
 AddJob('props', 'shell_pink', (ctx) => DrawShell(ctx, 6, 2, '#f6b7c4'));
@@ -193,12 +193,27 @@ const DECOR_DRAW: Record<string, (ctx: CanvasRenderingContext2D, back: boolean) 
   bush_small: (ctx, back) => DrawSmallBush(ctx, 0, 0, back),
   flower_tree: (ctx, back) => DrawFruitTree(ctx, 0, 0, 'flower', back),
   apple_tree: (ctx, back) => DrawFruitTree(ctx, 0, 0, 'apple', back),
+  campfire: (ctx) => {
+    DrawCampfireBase(ctx, 0, 0);
+    DrawCampfireFlame(ctx, 0, 0, 1);
+  },
+};
+// 앞·뒤·옆 3장으로 4방향을 만드는 데코 (four_sprites) — turn 0·1·2 = 회전 0·1·2 (회전 3 은 1 의 좌우 반전이라 그리지 않음)
+const DECOR_DRAW4: Record<string, (ctx: CanvasRenderingContext2D, turn: number) => void> = {
+  fence_corner: (ctx, turn) => DrawFenceCorner(ctx, 0, 0, turn),
 };
 for (const def of DECOR_DEFS) {
   const draw = DECOR_DRAW[def.id];
-  if (draw) {
+  const draw4 = DECOR_DRAW4[def.id];
+  if (draw4) {
+    AddJob('props', DecorSpriteId(def.id), (ctx) => draw4(ctx, 0));
+    AddJob('props', DecorTurnSpriteId(def.id), (ctx) => draw4(ctx, 1));
+    AddJob('props', DecorSpriteId(def.id, true), (ctx) => draw4(ctx, 2));
+  } else if (draw) {
     AddJob('props', DecorSpriteId(def.id), (ctx) => draw(ctx, false));
-    AddJob('props', DecorSpriteId(def.id, true), (ctx) => draw(ctx, true));
+    if (!def.front_only) {
+      AddJob('props', DecorSpriteId(def.id, true), (ctx) => draw(ctx, true)); // front_only(일자 울타리)는 뒷면 그림을 만들지 않는다
+    }
   } else {
     console.warn(`[sprite-export] 데코 원본 그림 없음: ${def.id}`);
   }

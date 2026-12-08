@@ -1,5 +1,6 @@
 import type { Vec2 } from '../core/iso';
 import type { HelperSpecies, UpgradeId } from '../core/types';
+import { DECOR_MAP } from '../data/decor';
 import { UI_ICON_EMOJI } from '../data/icons';
 import { ITEM_DEFS, ITEM_MAP } from '../data/items';
 import { UPGRADE_DEFS } from '../data/upgrades';
@@ -82,6 +83,11 @@ export function DecorSpriteId(decor_id: string, back: boolean = false): string {
   return back ? Key2(Key2('decor', decor_id), 'back') : Key2('decor', decor_id);
 }
 
+/** four_sprites 데코의 옆 방향 그림 — decor_{id}_r1 (회전 3 은 이 그림을 좌우 반전) */
+export function DecorTurnSpriteId(decor_id: string): string {
+  return Key2(Key2('decor', decor_id), 'r1');
+}
+
 /** 캐릭터 spriteKey — characters/{who}_{pose}.png (who = caretaker | 동물 종 | 상점 주인 | turtle(보부상), pose = idle/fish/… 또는 walk_0 등) */
 export function CharacterSpriteKey(who: HelperSpecies | 'caretaker' | 'raccoon' | 'cat' | 'turtle', pose: string): string {
   return Key2(who, pose);
@@ -111,10 +117,21 @@ export function FrameSpriteKey(base: string, frame: number): string {
  * 회전(0~3)에 맞는 데코 그림 — 앞면·뒷면 2장으로 4방향을 만든다
  *   0: 앞면  1: 앞면 좌우 반전  2: 뒷면  3: 뒷면 좌우 반전
  * 뒷면 PNG 가 없으면(교체 전 등) 앞면으로 대신한다 → 2 는 0, 3 은 1 과 같은 그림
+ * four_sprites 데코(모서리 울타리)는 앞·뒤·옆 3장으로 4방향 → 0: 앞면, 1: _r1, 2: _back, 3: _r1 좌우 반전 (1·3 은 서로 거울 모양)
+ * front_only 데코(일자 울타리)는 _back 없이 0·2: 앞면, 1·3: 앞면 좌우 반전
+ * side_back 데코(해먹)는 앞·뒤가 같은 모양이라 _back 을 옆 방향 그림으로 쓴다 → 0·2: 앞면, 1·3: _back (반전 없음)
  */
 export function GetDecorSprite(decor_id: string, rotation: number): { id: string; flip: boolean } {
   const back_id = DecorSpriteId(decor_id, true);
-  const use_back = rotation >= 2 && !!sprite_map[back_id];
+  if (DECOR_MAP[decor_id]?.four_sprites) {
+    const r = rotation & 3;
+    const id = r === 0 ? DecorSpriteId(decor_id) : r === 2 ? back_id : DecorTurnSpriteId(decor_id);
+    return { id: sprite_map[id] ? id : DecorSpriteId(decor_id), flip: r === 3 };
+  }
+  if (DECOR_MAP[decor_id]?.side_back && sprite_map[back_id]) {
+    return { id: rotation % 2 === 1 ? back_id : DecorSpriteId(decor_id), flip: false };
+  }
+  const use_back = rotation >= 2 && !DECOR_MAP[decor_id]?.front_only && !!sprite_map[back_id];
   return { id: use_back ? back_id : DecorSpriteId(decor_id), flip: rotation % 2 === 1 };
 }
 

@@ -215,7 +215,7 @@ export class Renderer {
     const n = WorldToScreen(def.npc.x, def.npc.y, z);
     const lift = cheer ? Math.abs(Math.sin(t * 9)) * 5 : event ? Math.abs(Math.sin(t * 6)) * 2.2 : Math.max(0, Math.sin(t * 2.4 + c.x)) * 0.8;
     // 손님 쪽을 바라본다 (기본 = 화면 왼쪽 아래, 뒤집힌 상점 = 화면 오른쪽 아래)
-    DrawSprite(ctx, CharacterSpriteKey(def.npc_species, cheer || event ? 'cheer' : 'idle'), n.x, n.y - lift, { flip: !def.flip });
+    DrawSprite(ctx, CharacterSpriteKey(def.npc_species, cheer || event ? 'cheer' : 'idle'), n.x, n.y - lift - def.npc_lift, { flip: !def.flip });
     DrawSprite(ctx, StationSpriteKey(def.sprite, 'front'), p.x, p.y, { flip: def.flip });
     if (event) {
       // 이벤트 타임: 지붕 위로 금빛 반짝이가 천천히 오른다
@@ -281,6 +281,11 @@ export class Renderer {
       this.decor_boxes.push({ x0: placed.col, y0: placed.row, x1: placed.col + size.w, y1: placed.row + size.h, depth });
       const p = WorldToScreen(c.x, c.y, GetStandZ(placed.col, placed.row));
       const sprite = GetDecorSprite(def.id, placed.rotation);
+      if (def.id === 'campfire') {
+        // 모닥불 장식 (2026-12-08): 맵 소품이던 때처럼 받침 위에 불꽃을 흔들어 그린다
+        items.push({ depth, draw: () => this.DrawCampfireAt(ctx, p.x, p.y, 1, this.frame_t) });
+        continue;
+      }
       items.push({
         depth,
         draw: () => DrawSprite(ctx, sprite.id, p.x, p.y, { flip: sprite.flip }),
@@ -1107,6 +1112,16 @@ export class Renderer {
     ctx.globalAlpha = 1;
   }
 
+  /**
+   * 모닥불 — 2장 프레임 애니메이션 (맵 소품 · 보부상 장식 공용)
+   * 2026-12-08: 받침+불꽃(campfire_base/flame) 흔들기 → 직접 만든 decor_campfire · decor_campfire_flam 을 번갈아 그린다.
+   * 두 프레임 길이를 조금 다르게(0.22초 / 0.17초) 해서 일정한 깜빡임처럼 보이지 않게 한다
+   */
+  private DrawCampfireAt(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, t: number): void {
+    const phase = (t + x * 0.0013) % 0.39; // 여러 개를 놓아도 박자가 똑같이 맞지 않도록 위치로 조금 어긋나게
+    DrawSprite(ctx, phase < 0.22 ? 'decor_campfire' : 'decor_campfire_flam', x, y, { scale: s });
+  }
+
   private DrawProp(ctx: CanvasRenderingContext2D, prop: PropDef, t: number): void {
     if (!prop.blocks_decor && this.decor_tiles.has(TileKey(prop.col, prop.row))) {
       return; // 비켜나는 장식: 그 칸에 꾸미기가 놓이면 숨는다 (회수하면 scene 이 다시 만들어져 다시 보임)
@@ -1121,14 +1136,7 @@ export class Renderer {
       return;
     }
     if (prop.sprite === 'campfire') {
-      // 받침 위에 불꽃을 세로로 흔들어 그린다
-      DrawSprite(ctx, 'campfire_base', p.x, p.y, { scale: s });
-      const flick = 1 + Math.sin(t * 13) * 0.08 + Math.sin(t * 21) * 0.05;
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.scale(s, s * flick);
-      DrawSprite(ctx, 'campfire_flame', 0, 0);
-      ctx.restore();
+      this.DrawCampfireAt(ctx, p.x, p.y, s, t);
       return;
     }
     if (prop.sprite.startsWith('flower_')) {

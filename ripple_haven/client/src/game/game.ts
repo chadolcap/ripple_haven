@@ -9,10 +9,10 @@ import { GetSpotLuck } from './bonusSystem';
 import { CheckPlacement, CreateDecorUid, PLACE_FAIL_TEXT, type Rotation } from './decorSystem';
 import { AddFeedToStorage, ConsumeWork, FeedHelper, GetSpotHelper, IsHelperAsleep, MoveToBag, MoveToFeedStorage, StartHelperWork, type FeedFrom, type FeedResult } from './helperSystem';
 import { GetBagFree, SellAllAtShop, SellItems, SyncBagCapacity, type SellResult } from './inventorySystem';
-import { GrantItem, RollLoot } from './lootSystem';
+import { GrantItem, RollSpotLoot } from './lootSystem';
 import { CreateDefaultSave } from './save';
 import { ApplyTapBoost, GetSpotDuration, IsSpotFinished, StartSpot } from './spotSystem';
-import { GetAutoDelaySec, GetAutoSlots, GetUpgradeCost, UPGRADE_MAP } from './upgradeSystem';
+import { GetAutoDelaySec, GetAutoSlots, GetUpgradeCost, GetUpgradeLockSpot, UPGRADE_MAP, UpgradeLockText } from './upgradeSystem';
 
 /** 게임 → 연출/UI 로 전달되는 이벤트 (매 프레임 DrainEvents 로 소비) */
 export type GameEvent =
@@ -182,6 +182,11 @@ export class Game {
     const def = UPGRADE_MAP[id];
     const level = this.save.upgrades[id] ?? 0;
     if (!def || level >= def.max_level) {
+      return false;
+    }
+    const lock_spot = GetUpgradeLockSpot(this.save, id);
+    if (lock_spot) {
+      this.Emit({ type: 'toast', text: UpgradeLockText(lock_spot), tone: 'warn' }); // 적용되는 스팟이 하나도 열리지 않음 (2026-12-08)
       return false;
     }
     const cost = GetUpgradeCost(def, level);
@@ -473,7 +478,7 @@ export class Game {
     st.elapsed = st.duration;
     st.ready_at = now;
     st.wait = Math.max(0, overflow);
-    st.pending_item_id = RollLoot(def.loot_table, GetSpotLuck(this.save, def.kind));
+    st.pending_item_id = RollSpotLoot(this.save, def, GetSpotLuck(this.save, def.kind)); // 전설 천장 포함
     this.Emit({ type: 'ready', spot_id: def.id });
   }
 
@@ -482,7 +487,7 @@ export class Game {
     if (st.phase !== 'COLLECTED') {
       return false;
     }
-    const item_id = st.pending_item_id ?? RollLoot(def.loot_table, GetSpotLuck(this.save, def.kind));
+    const item_id = st.pending_item_id ?? RollSpotLoot(this.save, def, GetSpotLuck(this.save, def.kind));
     st.phase = 'IDLE';
     st.pending_item_id = null;
     st.ready_at = 0;

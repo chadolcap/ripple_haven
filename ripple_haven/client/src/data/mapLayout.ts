@@ -44,7 +44,7 @@ export const DOCK_Z = -0.2;
 /**
  * 소품 정의
  * - sprite: public/assets/sprites.json 의 스프라이트 id (= PNG 파일명)
- *   특수 id: 'campfire' (campfire_base + campfire_flame 흔들림), 'waterfall' (waterfall_0~5 프레임 애니메이션)
+ *   특수 id: 'campfire' (decor_campfire · decor_campfire_flam 2장 프레임 애니메이션), 'waterfall' (waterfall_0~5 프레임 애니메이션)
  *   'flower_' 로 시작하면 바람에 살랑이는 연출이 붙는다
  * - blocks_decor: true 면 그 칸에 꾸미기를 놓을 수 없다 (모닥불·해안 소나무·통나무 더미 등 큰 소품)
  *   기본(false)은 「비켜나는 장식」 — 꾸미기를 막지 않고, 그 칸에 꾸미기가 놓이면 그리지 않는다 (회수하면 다시 보임)
@@ -61,7 +61,7 @@ export interface PropDef {
 /** 정적 소품 배치 (2주차 꾸미기 시스템과는 별개인 기본 지형 장식) */
 export const MAP_PROPS: PropDef[] = [
   // 2026-12-03 바닥 장식 정리: 꽃·장식 버섯·작은 수풀·바위·조개·불가사리·그루터기·양동이 모두 제거
-  //   (꾸미기로 채울 공간을 비운다). 남긴 것: 해안 소나무 · 모닥불 · 스팟 모습(꽃 덤불 · 주황 버섯) + 아래 바위 해안 소품 3개
+  //   (꾸미기로 채울 공간을 비운다). 남긴 것: 해안 소나무 · 스팟 모습(꽃 덤불 · 주황 버섯) + 아래 바위 해안 소품 3개
 
   // 침엽수 숲: 해안선 소나무 7그루 (풍경 — 벌목은 안쪽 줄 「벌목장」 나무 2그루에서, data/spots.ts)
   { sprite: 'pine_dark', col: 6, row: 1, scale: 1.05, blocks_decor: true },
@@ -75,7 +75,7 @@ export const MAP_PROPS: PropDef[] = [
   { sprite: 'mushroom_orange', col: 14, row: 6, scale: 1.1 },
 
   // 캠프장 (맵 정리: 처음부터 있던 텐트 3개 제거 — 그 자리는 꾸미기로 채운다)
-  { sprite: 'campfire', col: 8, row: 6, blocks_decor: true }, // 캠프장 랜드마크 — 고정
+  // 모닥불 (8,6) 은 2026-12-08 맵에서 빼고 거북이 보부상 장식(campfire)으로 옮겼다 — 'campfire' 소품 그리기는 renderer 에 남겨 둔다
 
   // 꽃 덤불 스팟 (꾸미기 공간 정리: 가운데 (9,8) → 남동쪽 해안 가장자리 (12,11) → 동쪽 해안 (14,8))
   { sprite: 'bush_flower', col: 14, row: 8 },

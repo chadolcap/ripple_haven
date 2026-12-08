@@ -127,10 +127,11 @@
   },
   "mushroom_orange": {
     "file": "props/mushroom_orange.png",
-    "w": 22,
-    "h": 23,
-    "ax": 11,
-    "ay": 19
+    "source": "custom",
+    "w": 44,
+    "h": 34.2,
+    "ax": 22,
+    "ay": 29.3
   },
   "flower_pink": {
     "file": "props/flower_pink.png",
@@ -173,20 +174,6 @@
     "h": 35,
     "ax": 21,
     "ay": 26
-  },
-  "campfire_base": {
-    "file": "props/campfire_base.png",
-    "w": 70,
-    "h": 70,
-    "ax": 35,
-    "ay": 41
-  },
-  "campfire_flame": {
-    "file": "props/campfire_flame.png",
-    "w": 13,
-    "h": 23,
-    "ax": 6.5,
-    "ay": 23
   },
   "stump": {
     "file": "props/stump.png",
@@ -392,17 +379,19 @@
   },
   "decor_bench": {
     "file": "props/decor_bench.png",
-    "w": 45,
-    "h": 50,
-    "ax": 22.5,
-    "ay": 37
+    "w": 60,
+    "h": 60,
+    "ax": 36.9,
+    "ay": 43.5,
+    "source": "custom"
   },
   "decor_bench_back": {
     "file": "props/decor_bench_back.png",
-    "w": 45,
-    "h": 43.5,
-    "ax": 22.5,
-    "ay": 30.5
+    "w": 60,
+    "h": 60,
+    "ax": 24.8,
+    "ay": 47.6,
+    "source": "custom"
   },
   "decor_mailbox": {
     "file": "props/decor_mailbox.png",
@@ -437,14 +426,16 @@
     "w": 70,
     "h": 62,
     "ax": 35,
-    "ay": 47
+    "ay": 47,
+    "source": "custom"
   },
   "decor_hammock_back": {
     "file": "props/decor_hammock_back.png",
     "w": 70,
     "h": 62,
     "ax": 35,
-    "ay": 47
+    "ay": 47,
+    "source": "custom"
   },
   "decor_bait_booth": {
     "file": "props/decor_bait_booth.png",
@@ -483,11 +474,25 @@
     "ax": 25,
     "ay": 35
   },
-  "decor_fence_back": {
-    "file": "props/decor_fence_back.png",
-    "w": 50,
+  "decor_fence_corner": {
+    "file": "props/decor_fence_corner.png",
+    "w": 42,
+    "h": 45.5,
+    "ax": 21,
+    "ay": 28
+  },
+  "decor_fence_corner_r1": {
+    "file": "props/decor_fence_corner_r1.png",
+    "w": 42.5,
     "h": 46,
-    "ax": 25,
+    "ax": 34,
+    "ay": 35
+  },
+  "decor_fence_corner_back": {
+    "file": "props/decor_fence_corner_back.png",
+    "w": 43,
+    "h": 40,
+    "ax": 21.5,
     "ay": 35
   },
   "decor_bush_small": {
@@ -506,6 +511,7 @@
   },
   "decor_flower_tree": {
     "file": "props/decor_flower_tree.png",
+    "source": "custom",
     "w": 20,
     "h": 38.5,
     "ax": 10,
@@ -513,6 +519,7 @@
   },
   "decor_flower_tree_back": {
     "file": "props/decor_flower_tree_back.png",
+    "source": "custom",
     "w": 20,
     "h": 38.5,
     "ax": 10,
@@ -532,33 +539,45 @@
     "ax": 10,
     "ay": 32.5
   },
+  "decor_campfire": {
+    "file": "props/decor_campfire.png",
+    "source": "custom",
+    "w": 48.4,
+    "h": 48.4,
+    "ax": 24.2,
+    "ay": 36.5
+  },
   "fish_shop_back": {
     "file": "props/fish_shop_back.png",
-    "w": 130,
-    "h": 116.5,
-    "ax": 65,
-    "ay": 90.5
+    "w": 59,
+    "h": 106,
+    "ax": 30,
+    "ay": 82.5,
+    "source": "custom"
   },
   "fish_shop_front": {
     "file": "props/fish_shop_front.png",
-    "w": 75.5,
-    "h": 56.5,
-    "ax": 46.5,
-    "ay": 33
+    "w": 59,
+    "h": 68.5,
+    "ax": 30,
+    "ay": 38.5,
+    "source": "custom"
   },
   "general_store_back": {
     "file": "props/general_store_back.png",
-    "w": 130,
-    "h": 116.5,
-    "ax": 65,
-    "ay": 90.5
+    "w": 59,
+    "h": 106,
+    "ax": 30,
+    "ay": 82.5,
+    "source": "custom"
   },
   "general_store_front": {
     "file": "props/general_store_front.png",
-    "w": 75.5,
-    "h": 56.5,
-    "ax": 46.5,
-    "ay": 33
+    "w": 59,
+    "h": 68.5,
+    "ax": 30,
+    "ay": 38.5,
+    "source": "custom"
   },
   "caretaker_idle": {
     "file": "characters/caretaker_idle.png",
@@ -888,6 +907,14 @@
     "ay": 45.27,
     "facing": "left",
     "source": "custom"
+  },
+  "decor_campfire_flam": {
+    "file": "props/decor_campfire_flam.png",
+    "source": "custom",
+    "w": 48.4,
+    "h": 48.4,
+    "ax": 24.2,
+    "ay": 36.5
   },
   "raccoon_idle": {
     "file": "characters/raccoon_idle.png",

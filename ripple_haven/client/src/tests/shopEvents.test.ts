@@ -254,16 +254,19 @@ T('오프라인: 수확은 받을 때 가방으로, 골드는 넘친 판매만 (
 
 T('생선가게·잡화점 칸에는 꾸미기를 놓을 수 없고, 운영자도 들어가지 않는다', () => {
   const save = NewSave();
-  Expect(!CheckPlacement(save, 'lantern', 2, 6, 0).ok && !CheckPlacement(save, 'lantern', 2, 7, 0).ok, '생선가게 (1×2)');
-  Expect(CheckPlacement(save, 'lantern', 3, 6, 0).ok, '생선가게 앞 손님 쪽 칸은 비어 있다');
-  Expect(!CheckPlacement(save, 'lantern', 7, 1, 0).ok && !CheckPlacement(save, 'lantern', 8, 1, 0).ok, '잡화점 (위쪽 해안선)');
-  Expect(CheckPlacement(save, 'flower_bed', 8, 3, 0).ok, '예전 잡화점 자리 (7,3)~(8,3) 는 다시 꾸밀 수 있다');
-  Expect(!IsWalkable(2, 7) && !IsWalkable(8, 1), '이동 불가');
-  Expect(IsWalkable(3, 7) && IsWalkable(7, 2) && IsWalkable(8, 3), '앞 칸·예전 자리는 이동 가능');
+  // 2026-12-04: 두 상점 모두 1×1 칸 — 생선가게 (2,7), 잡화점은 한 칸 띄운 뒤쪽 (2,5)
+  Expect(!CheckPlacement(save, 'lantern', 2, 7, 0).ok, '생선가게 (1×1)');
+  Expect(!CheckPlacement(save, 'lantern', 2, 5, 0).ok, '잡화점 (1×1, 생선가게 뒤)');
+  Expect(CheckPlacement(save, 'lantern', 2, 6, 0).ok, '두 상점 사이 (2,6) 은 꾸밀 수 있다');
+  Expect(CheckPlacement(save, 'lantern', 3, 5, 0).ok && CheckPlacement(save, 'lantern', 3, 7, 0).ok, '두 상점 앞 손님 쪽 칸은 비어 있다');
+  Expect(CheckPlacement(save, 'lantern', 7, 1, 0).ok && CheckPlacement(save, 'lantern', 8, 1, 0).ok, '예전 잡화점 자리 (7,1)~(8,1) 는 다시 꾸밀 수 있다');
+  Expect(CheckPlacement(save, 'flower_bed', 8, 3, 0).ok, '더 예전 잡화점 자리 (7,3)~(8,3) 도 꾸밀 수 있다');
+  Expect(!IsWalkable(2, 7) && !IsWalkable(2, 5), '이동 불가');
+  Expect(IsWalkable(3, 7) && IsWalkable(3, 5) && IsWalkable(2, 6) && IsWalkable(7, 1) && IsWalkable(8, 3), '앞 칸·사이 칸·예전 자리는 이동 가능');
 });
 
-T('새 잡화점 자리 (8,1) 의 데코는 불러올 때 보관함으로 돌아간다', () => {
-  const raw = { ...NewSave(), placed_decorations: [{ uid: 'ln', decor_id: 'lantern', col: 8, row: 1, rotation: 0 }] };
+T('새 잡화점 자리 (2,5) 의 데코는 불러올 때 보관함으로 돌아간다', () => {
+  const raw = { ...NewSave(), placed_decorations: [{ uid: 'ln', decor_id: 'lantern', col: 2, row: 5, rotation: 0 }] };
   const save = MigrateSave(raw, NOW)!;
   Expect(save.placed_decorations.length === 0 && save.decor_inventory.lantern === 1, '보관함으로');
 });
@@ -321,7 +324,7 @@ T('잠시 있던 소나무 스팟(lumber_2~7)을 연 세이브는 벌목장이 �
 
 // ── 꾸미기 공간 정리 ──
 
-T('바닥 장식(꽃·버섯·수풀 등)은 제거되어 그 칸에 꾸미기를 놓을 수 있고, 모닥불은 막는다', () => {
+T('바닥 장식(꽃·버섯·수풀 등)은 제거되어 그 칸에 꾸미기를 놓을 수 있고, 모닥불 자리도 비었다', () => {
   const save = NewSave();
   // 2026-12-03 바닥 장식 정리 — 남은 소품은 소나무 · 모닥불 · 스팟 모습(꽃 덤불 · 주황 버섯)뿐
   // (바위 해안에는 바위 (1,9) · 불가사리 (2,9) · 조개 (4,11) 만 다시 배치)
@@ -330,7 +333,9 @@ T('바닥 장식(꽃·버섯·수풀 등)은 제거되어 그 칸에 꾸미기�
   Expect(MAP_PROPS.filter((p) => /^(rock|shell_|starfish)/.test(p.sprite)).length === 3, '바위 해안 소품 3개');
   Expect(CheckPlacement(save, 'lantern', 6, 8, 0).ok, '예전 꽃 칸 (6,8) 에 꾸미기 가능');
   Expect(CheckPlacement(save, 'lantern', 7, 6, 0).ok, '예전 그루터기 칸 (7,6) 에 꾸미기 가능');
-  Expect(!CheckPlacement(save, 'lantern', 8, 6, 0).ok, '모닥불 칸은 불가');
+  // 2026-12-08 모닥불은 맵에서 빠져 보부상 장식이 되었다 — 예전 모닥불 칸 (8,6) 에도 놓을 수 있다
+  Expect(!MAP_PROPS.some((p) => p.sprite === 'campfire'), '맵에 모닥불 없음');
+  Expect(CheckPlacement(save, 'lantern', 8, 6, 0).ok, '예전 모닥불 칸 (8,6) 에 꾸미기 가능');
 });
 
 T('채집 스팟은 섬 가장자리(물과 맞닿은 칸)로 옮겨 가운데를 비운다', () => {
