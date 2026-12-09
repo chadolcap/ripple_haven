@@ -208,16 +208,25 @@ export function GetSpotLuck(save: SaveState, kind: SpotKind): number {
   return GetFinalStats(save, kind).luck;
 }
 
-/** 표시용: "낚시 희귀 +15%" */
+/** 표시용 부호·퍼센트: speed 는 소요 시간이 줄어드는 값이라 「−5%」, 나머지는 「+8%」 */
+export function FormatBonusPct(type: BonusType, value: number): string {
+  const pct = Math.round(value * 100);
+  if (pct === 0) {
+    return '0%'; // 「시간 −0%」처럼 부호가 붙지 않게
+  }
+  return `${type === 'speed' ? '−' : '+'}${pct}%`;
+}
+
+/** 표시용: "낚시 희귀 +15%", "낚시 시간 −5%" */
 export function DescribeBonus(type: BonusType, value: number, target: BonusTarget): string {
   if (type === 'offline') {
     return `오프라인 상한 +${value}시간`;
   }
   const prefix = target === 'all' ? '' : `${BONUS_TARGET_LABEL[target]} `;
-  return `${prefix}${BONUS_INFO[type].label} +${Math.round(value * 100)}%`;
+  return `${prefix}${BONUS_INFO[type].label} ${FormatBonusPct(type, value)}`;
 }
 
-/** 표시용: 데코의 보너스 전체 — 여러 개면 "속도 +5% · 가치 +10% · 희귀 +15%" */
+/** 표시용: 데코의 보너스 전체 — 여러 개면 "시간 −5% · 판매가 +10% · 희귀 +15%" */
 export function DescribeDecorBonus(def: DecorDef): string {
   if (def.peddler) {
     return '장식 전용';

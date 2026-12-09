@@ -27,7 +27,7 @@ import {
   MarkSeen,
 } from '../game/almanacSystem';
 import { GetDropChances } from '../game/lootSystem';
-import { DescribeBonus, DescribeDecorBonus, GetBonusBreakdown, GetBonuses, GetFinalStats, GetSpotLuck, GetSpotValueMul, SumBonuses } from '../game/bonusSystem';
+import { DescribeBonus, DescribeDecorBonus, FormatBonusPct, GetBonusBreakdown, GetBonuses, GetFinalStats, GetSpotLuck, GetSpotValueMul, SumBonuses } from '../game/bonusSystem';
 import { GetFootprintSize, type DecorEditState } from '../game/decorSystem';
 import {
   CountEdibleInBag,
@@ -45,7 +45,7 @@ import {
 } from '../game/helperSystem';
 import { HELPER_ENERGY_BALANCE } from '../config/balance';
 import { HELPER_NAME, type Game } from '../game/game';
-import { DecorSpriteId, HelperIconUrl, ItemIconUrl, SpriteUrl, UiIconUrl, UpgradeIconUrl } from '../render/assets';
+import { CharacterSpriteKey, DecorSpriteId, HelperIconUrl, ItemIconUrl, SpriteUrl, UiIconUrl, UpgradeIconUrl } from '../render/assets';
 import { GetSpotDuration, GetSpotProgress, GetSpotRemainingSec } from '../game/spotSystem';
 import { DescribeUpgradeEffect, GetAutoDelaySec, GetUpgradeCost, GetUpgradeLockSpot, GetValueMul, UpgradeLockText } from '../game/upgradeSystem';
 import { PreviewUpgrade } from '../game/upgradePreview';
@@ -500,7 +500,7 @@ export class Hud {
     const save = this.game.save;
     const npc = `
       <div class="npc-talk">
-        <span class="npc-face">${Img(UiIconUrl('turtle'))}</span>
+        <span class="npc-face">${Img(SpriteUrl(CharacterSpriteKey('turtle', 'idle')), 'npc-portrait wide')}</span>
         <div class="npc-bubble"><b>거북이 보부상 느림보</b><span>${EscapeHtml(this.peddler_line)}</span></div>
       </div>`;
     const rows = DECOR_DEFS.filter((d) => d.peddler).map((def) => {
@@ -627,9 +627,10 @@ export class Hud {
 
   private RenderStation(id: ShopType): string {
     const def = STATION_MAP[id];
+    // 주인 얼굴 = 맵의 주인 캐릭터 그림(characters/{npc_species}_idle.png) 윗부분 (2026-12-09, 예전 이모지 아이콘 npc_icon 대신)
     const npc = `
       <div class="npc-talk">
-        <span class="npc-face">${Img(UiIconUrl(def.npc_icon))}</span>
+        <span class="npc-face">${Img(SpriteUrl(CharacterSpriteKey(def.npc_species, 'idle')), 'npc-portrait')}</span>
         <div class="npc-bubble"><b>${EscapeHtml(def.npc_name)}</b><span>${EscapeHtml(this.station_line)}</span></div>
       </div>`;
     return npc + this.EventBanner(id) + this.RenderShop(id);
@@ -691,15 +692,16 @@ export class Hud {
       const price = GetSellPrice(save, item_id, mul);
       const base = GetBasePrice(save, item_id);
       const on = this.shop_selected.has(item_id);
+      // 2026-12-09: 별도 「가격 / 개」 칸 대신 두 버튼에 받는 금액을 표시 (숫자만 있던 「전부」 버튼이 1개당 가격으로 읽히던 문제)
+      //   이벤트 중이면 「1개」 버튼을 이벤트 색으로, 평소 가격은 title 로 보여 준다 (배율은 위 요약 줄의 ×N 태그)
       return `
         <li class="shop-row ${on ? 'selected' : ''}">
           <button class="sel-box" data-modal-action="sel:${item_id}" aria-pressed="${on}">${on ? '✓' : ''}</button>
           <span class="it-icon" style="border-color:${rarity.color}">${Img(ItemIconUrl(item_id))}</span>
           <span class="shop-name"><b>${EscapeHtml(item.name)}</b> ×${FormatNumber(n)}</span>
-          <span class="shop-price ${mul > 1 ? 'event' : ''}">${mul > 1 ? `<s>${FormatNumber(base)}</s>` : ''}${Img(UiIconUrl('coin'))}${FormatNumber(price)}<small> / 개</small></span>
           <span class="shop-btns">
-            <button class="btn btn-plain mini" data-modal-action="sell1:${item_id}">1개</button>
-            <button class="btn btn-primary mini" data-modal-action="sellall:${item_id}">${FormatNumber(price * n)}</button>
+            <button class="btn btn-plain mini ${mul > 1 ? 'event' : ''}" data-modal-action="sell1:${item_id}" ${mul > 1 ? `title="평소 ${FormatNumber(base)}"` : ''}>1개 ${Img(UiIconUrl('coin'))}${FormatNumber(price)}</button>
+            <button class="btn btn-primary mini" data-modal-action="sellall:${item_id}">전부 ${Img(UiIconUrl('coin'))}${FormatNumber(price * n)}</button>
           </span>
         </li>`;
     }).join('');
@@ -814,7 +816,7 @@ export class Hud {
         <li class="shop-row feed-row">
           <span class="feed-icon" style="border-color:${color}">${Img(icon)}</span>
           <span class="shop-name"><b>${EscapeHtml(o.name)}</b><small>${grade} · 보유 ${FormatNumber(o.count)}</small></span>
-          <span class="shop-btns"><button class="btn btn-primary mini" data-modal-action="feed:${o.from}:${o.id}">+${FormatDuration(o.work_sec)}</button></span>
+          <span class="shop-btns"><button class="btn btn-primary mini" data-modal-action="feed:${o.from}:${o.id}">${FormatDuration(o.work_sec)} 일하기</button></span>
         </li>`;
     };
     const storage = options.filter((o) => o.from === 'storage').map(row).join('');
@@ -1555,7 +1557,7 @@ export class Hud {
     const Pct = (v: number) => `${Math.round(v * 100)}%`;
     const Cell = (v: string) => `<td>${v}</td>`;
     const SrcRow = (name: string, b: { speed: number; value: number; luck: number }) =>
-      `<tr><th>${name}</th>${Cell(b.speed > 0 ? `-${Pct(b.speed)}` : '-')}${Cell(b.value > 0 ? `+${Pct(b.value)}` : '-')}${Cell(b.luck > 0 ? `+${Pct(b.luck)}` : '-')}</tr>`;
+      `<tr><th>${name}</th>${Cell(b.speed > 0 ? `−${Pct(b.speed)}` : '-')}${Cell(b.value > 0 ? `+${Pct(b.value)}` : '-')}${Cell(b.luck > 0 ? `+${Pct(b.luck)}` : '-')}</tr>`;
     const Card = (kind: SpotKind, label: string) => {
       const fs = GetFinalStats(save, kind);
       const src = GetBonusBreakdown(save, kind);
@@ -1586,10 +1588,13 @@ export class Hud {
     const Line = (kind: SpotKind, label: string) => {
       const b = GetBonuses(save, kind);
       const raw = SumBonuses(save, kind);
+      // 꾸미기 보너스만 표시 (2026-12-09) — 업그레이드 표의 「꾸미기」 줄과 같은 숫자. 도감 보너스는 업그레이드 표에서 따로 본다
+      const decor = GetBonusBreakdown(save, kind).decor;
       // 오프라인 보너스는 스팟 종류와 무관하므로 아래에서 한 번만 표시
       const parts = (['speed', 'value', 'luck'] as const).map((type) => {
+        // (최대): 상한은 꾸미기+도감 합계에 걸리므로, 합계가 상한을 넘으면 꾸미기를 더 놓아도 오르지 않는다는 뜻
         const capped = raw[type] > b[type] + 1e-9;
-        return `<span style="color:${BONUS_INFO[type].color}">${BONUS_INFO[type].label} +${Math.round(b[type] * 100)}%${capped ? '(최대)' : ''}</span>`;
+        return `<span style="color:${BONUS_INFO[type].color}">${BONUS_INFO[type].label} ${FormatBonusPct(type, decor[type])}${capped ? '(최대)' : ''}</span>`;
       });
       return `<span class="bonus-line"><b>${label}</b> ${parts.join(' ')}</span>`;
     };
@@ -1835,7 +1840,7 @@ export class Hud {
     const feed_rows = FEED_DEFS.filter((f) => (save.feed_storage[f.id] ?? 0) > 0).map((f) => `
         <div class="feed-store-row">
           <span class="feed-icon" style="border-color:#e2a23b">${Img(UiIconUrl(f.icon))}</span>
-          <div class="helper-info"><div class="helper-name">${EscapeHtml(f.name)} ×${FormatNumber(save.feed_storage[f.id])}</div><div class="helper-status">보부상 · +${FormatDuration(f.work_sec)}</div></div>
+          <div class="helper-info"><div class="helper-name">${EscapeHtml(f.name)} ×${FormatNumber(save.feed_storage[f.id])}</div><div class="helper-status">보부상 · 먹이면 ${FormatDuration(f.work_sec)} 일해요</div></div>
         </div>`).join('');
     const item_rows = ITEM_DEFS.filter((i) => (save.feed_storage[i.id] ?? 0) > 0)
       .sort((a, b) => GetItemFeedSec(a.id) - GetItemFeedSec(b.id))
@@ -1845,7 +1850,7 @@ export class Hud {
         return `
         <div class="feed-store-row">
           <span class="feed-icon" style="border-color:${rarity.color}">${Img(ItemIconUrl(item.id))}</span>
-          <div class="helper-info"><div class="helper-name">${EscapeHtml(item.name)} ×${FormatNumber(n)}</div><div class="helper-status">${rarity.label} · +${FormatDuration(GetItemFeedSec(item.id))}</div></div>
+          <div class="helper-info"><div class="helper-name">${EscapeHtml(item.name)} ×${FormatNumber(n)}</div><div class="helper-status">${rarity.label} · 먹이면 ${FormatDuration(GetItemFeedSec(item.id))} 일해요</div></div>
           <span class="feed-move-btns">
             <button class="btn btn-plain mini" data-feed-move="${item.id}" data-to="bag" data-count="1" ${bag_free > 0 ? '' : 'disabled'}>가방으로</button>
             <button class="btn btn-plain mini" data-feed-move="${item.id}" data-to="bag" data-count="all" ${bag_free > 0 && n > 1 ? '' : 'disabled'}>전부</button>
@@ -1944,7 +1949,7 @@ export class Hud {
                 <div class="bag-count">×${FormatNumber(n)}</div>
                 <div class="bag-price ${st.multiplier > 1 ? 'event' : ''}">${Img(UiIconUrl('coin'))}${FormatNumber(price)}</div>
                 ${IsEdibleItem(item.id)
-                  ? `<div class="bag-feed" title="도우미 먹이 보관함으로 옮겨요 (+${FormatDuration(GetItemFeedSec(item.id))})">
+                  ? `<div class="bag-feed" title="도우미 먹이 보관함으로 옮겨요 (먹이면 ${FormatDuration(GetItemFeedSec(item.id))} 일해요)">
                       <button data-feed-move="${item.id}" data-to="storage" data-count="1" ${feed_free > 0 ? '' : 'disabled'}>${Img(UiIconUrl('feed'))}먹이</button>
                     </div>`
                   : ''}
@@ -1956,7 +1961,7 @@ export class Hud {
         return `
           <div class="bag-shop">
             <h3 class="bag-title">${Img(UiIconUrl(def.icon))} ${def.name} · ${def.category_label} ${tag}</h3>
-            <button class="btn btn-primary mini" data-station="${def.id}" style="background:${def.accent}">팔러 가기 · ${FormatNumber(value)}</button>
+            <button class="btn btn-primary mini bag-go" data-station="${def.id}" style="--shop-accent:${def.accent}">팔러 가기 · ${FormatNumber(value)}</button>
           </div>
           ${cells ? `<div class="bag-grid">${cells}</div>` : `<p class="muted small">팔 물건이 없어요.</p>`}`;
       }).join('');

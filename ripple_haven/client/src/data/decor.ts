@@ -26,7 +26,7 @@ export const DECOR_DEFS: DecorDef[] = [
   { id: 'lantern', name: '캠핑 랜턴', desc: '밤에도 환해서 모든 작업이 빨라져요.', cost: DECOR_BALANCE.lantern.cost, footprint: { w: 1, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.lantern.bonus_value, bonus_target: 'all' },
   { id: 'hammock', name: '나무 그늘 해먹', desc: '푹 쉬고 나면 흥정 솜씨가 좋아져 무엇이든 비싸게 팔아요.', cost: DECOR_BALANCE.hammock.cost, footprint: { w: 2, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.hammock.bonus_value, bonus_target: 'all', side_back: true }, // 해먹은 앞·뒤가 같고, 옆으로 돌린 모양(기둥이 반대 대각선)을 _back 그림으로 쓴다
   { id: 'bait_booth', name: '미끼 부스', desc: '좋은 미끼와 도구로 모든 희귀 확률이 올라요.', cost: DECOR_BALANCE.bait_booth.cost, footprint: { w: 1, h: 1 }, bonus_type: 'luck', bonus_value: DECOR_BALANCE.bait_booth.bonus_value, bonus_target: 'all' },
-  { id: 'fish_statue', name: '주인공 석상', desc: '섬을 가꾼 주인공을 기리는 석상. 속도·가치·희귀가 모두 올라요.', cost: DECOR_BALANCE.fish_statue.cost, footprint: { w: 1, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.fish_statue.bonus_value, bonus_target: 'all', extra_bonuses: [{ type: 'value', value: DECOR_EXTRA_BALANCE.fish_statue.value! }, { type: 'luck', value: DECOR_EXTRA_BALANCE.fish_statue.luck! }] },
+  { id: 'fish_statue', name: '주인공 석상', desc: '섬을 가꾼 주인공을 기리는 석상. 시간은 줄고 판매가·희귀는 모두 올라요.', cost: DECOR_BALANCE.fish_statue.cost, footprint: { w: 1, h: 1 }, bonus_type: 'speed', bonus_value: DECOR_BALANCE.fish_statue.bonus_value, bonus_target: 'all', extra_bonuses: [{ type: 'value', value: DECOR_EXTRA_BALANCE.fish_statue.value! }, { type: 'luck', value: DECOR_EXTRA_BALANCE.fish_statue.luck! }] },
   // 거북이 보부상 장식 (2026-12-03) — 보부상 상점에서만 산다. 보너스 없는 순수 장식 (bonus_* 는 형식만 맞춘 값)
   { id: 'fence', name: '나무 울타리', desc: '섬 둘레를 아기자기하게 꾸며 주는 울타리예요.', cost: DECOR_BALANCE.fence.cost, footprint: { w: 1, h: 1 }, bonus_type: 'value', bonus_value: DECOR_BALANCE.fence.bonus_value, bonus_target: 'all', peddler: true, front_only: true }, // 앞뒤가 같아 _back 없이 앞면·앞면 반전만 쓴다 (2026-12-07)
   // 모서리 울타리 (2026-12-07): 좌·우로 늘어선 울타리를 모서리에서 잇는다. 앞·뒤는 반전으로 만들 수 없어 앞·뒤·옆 3장을 쓴다 (four_sprites)
@@ -40,10 +40,11 @@ export const DECOR_DEFS: DecorDef[] = [
 
 export const DECOR_MAP: Record<string, DecorDef> = Object.fromEntries(DECOR_DEFS.map((def) => [def.id, def]));
 
-/** 보너스 표시 정보 (UI 아이콘 = icons/ui/bonus_{type}.png) */
+/** 보너스 표시 정보 (UI 아이콘 = icons/ui/bonus_{type}.png)
+ * - 용어 통일 (2026-12-09): 업그레이드 표·꾸미기·도감 모두 「시간 −N% · 판매가 +N% · 희귀 +N%」 (speed 는 줄어드는 값이라 − 로 표시, FormatBonusPct) */
 export const BONUS_INFO: Record<BonusType, { label: string; color: string }> = {
-  speed: { label: '속도', color: '#36a9d6' },
-  value: { label: '가치', color: '#e0a21b' },
+  speed: { label: '시간', color: '#36a9d6' },
+  value: { label: '판매가', color: '#e0a21b' },
   luck: { label: '희귀', color: '#a25bd6' },
   offline: { label: '오프라인', color: '#5b6fd6' },
 };

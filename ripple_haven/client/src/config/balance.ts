@@ -21,13 +21,14 @@ export interface SpotBalance {
  * 늦게 열리는 스팟일수록 오래 걸리지만 희귀 이상 비중이 높아 1회 가치가 크다.
  */
 export const SPOT_BALANCE: Record<string, SpotBalance> = {
-  pond: { duration: 14, unlock_cost: 600 }, // 해안 절벽 — 시작 낚시터를 나무 부두로 바꾸며 부두와 역할 교환 (꽃 덤불과 가까운 곳에서 시작)
-  flower_bush: { duration: 6, unlock_cost: 0 },
-  rocky_shore: { duration: 11, unlock_cost: 150 },
-  dock: { duration: 8, unlock_cost: 0 }, // 나무 부두 — 시작 낚시터 (구 해안 절벽 역할)
-  lumber: { duration: 14, unlock_cost: 2000 }, // 벌목 터 — 부두와 침엽수 숲 사이의 중반 목표 (2026-12-07: 16 → 14초)
-  pine_forest: { duration: 14, unlock_cost: 5000 }, // 2026-12-07: 18 → 14초 (늦게 여는 스팟의 분당 수익이 더 낮던 문제. 비싼 스팟이 더 짧아지지 않게 벌목장과 같게)
-  beach: { duration: 16, unlock_cost: 20000 }, // 2026-12-07: 24 → 16초 (같은 이유)
+  // 2026-12-09: 획득이 너무 빨라 모든 스팟의 기본 소요 시간을 2배로 늘림
+  pond: { duration: 28, unlock_cost: 600 }, // 해안 절벽 — 시작 낚시터를 나무 부두로 바꾸며 부두와 역할 교환 (꽃 덤불과 가까운 곳에서 시작)
+  flower_bush: { duration: 12, unlock_cost: 0 },
+  rocky_shore: { duration: 22, unlock_cost: 150 },
+  dock: { duration: 16, unlock_cost: 0 }, // 나무 부두 — 시작 낚시터 (구 해안 절벽 역할)
+  lumber: { duration: 28, unlock_cost: 2000 }, // 벌목 터 — 부두와 침엽수 숲 사이의 중반 목표 (2026-12-07: 16 → 14초)
+  pine_forest: { duration: 28, unlock_cost: 5000 }, // 2026-12-07: 18 → 14초 (늦게 여는 스팟의 분당 수익이 더 낮던 문제. 비싼 스팟이 더 짧아지지 않게 벌목장과 같게)
+  beach: { duration: 32, unlock_cost: 20000 }, // 2026-12-07: 24 → 16초 (같은 이유)
 };
 
 /** 수동 조작 */

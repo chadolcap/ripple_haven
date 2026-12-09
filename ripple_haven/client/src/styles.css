@@ -82,6 +82,7 @@ button {
   background: rgba(255, 250, 240, 0.9);
   border-radius: 16px;
   box-shadow: var(--shadow-soft);
+  position: relative; /* 버전 표기(.brand-ver)를 박스 바깥 아래에 붙이는 기준 */
 }
 
 .brand-ko {
@@ -94,6 +95,20 @@ button {
   color: var(--ink-soft);
   font-weight: 700;
   letter-spacing: 0.04em;
+}
+
+/* 버전 표기: 제목 박스 바깥 아래쪽 (박스 크기·상단 HUD 배치에 영향 없음) */
+.brand-ver {
+  position: absolute;
+  top: 100%;
+  left: 12px;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--ink-soft);
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow: 0 0 3px rgba(255, 250, 240, 0.95), 0 0 2px rgba(255, 250, 240, 0.95);
+  pointer-events: none;
 }
 
 .chip {
@@ -1086,7 +1101,8 @@ button {
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  margin-bottom: 8px;
+  /* 좌우 여백: 완료·수령 가능 상태의 테두리(box-shadow 2px)와 빛 번짐이 목록의 스크롤 영역에 잘리지 않도록 박스를 양옆으로 줄인다 */
+  margin: 2px 6px 8px;
   background: #fff;
   border-radius: 16px;
   box-shadow: var(--shadow-soft);
@@ -2064,6 +2080,26 @@ body.decor-mode #spot-card {
   height: 32px;
 }
 
+/* 주인 얼굴 = 맵 캐릭터 그림 (세로로 긴 전신 그림의 윗부분 = 머리·상체만 원 안에 보이게) */
+.npc-face {
+  overflow: hidden;
+}
+
+.npc-face .npc-portrait {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  padding-top: 4px;
+}
+
+/* 가로로 긴 그림(거북이 보부상)은 전신이 다 보이게 */
+.npc-face .npc-portrait.wide {
+  object-fit: contain;
+  object-position: center;
+  padding: 4px;
+}
+
 .npc-bubble {
   position: relative;
   flex: 1;
@@ -2356,6 +2392,22 @@ body.decor-mode #spot-card {
   flex: none;
 }
 
+/* 판매 버튼: 「1개 🪙375」 · 「전부 🪙1,125」 */
+.shop-btns .btn.mini {
+  white-space: nowrap;
+}
+
+.shop-btns .btn.mini .ico-img {
+  width: 13px;
+  height: 13px;
+  margin-left: 2px;
+  vertical-align: -2px;
+}
+
+.shop-btns .btn.mini.event {
+  color: #c27d10;
+}
+
 .station-foot {
   display: flex;
   align-items: center;
@@ -2375,6 +2427,7 @@ body.decor-mode #spot-card {
   justify-content: space-between;
   gap: 8px;
   margin-top: 6px;
+  margin-bottom: 8px; /* 「팔러 가기」 버튼(아래 입체 그림자 3px 포함)이 아래 목록 카드에 붙어 보이지 않게 */
 }
 
 .bag-shop .bag-title {
@@ -2384,6 +2437,12 @@ body.decor-mode #spot-card {
 .bag-shop .btn {
   color: #fff;
   flex: none;
+}
+
+/* 「팔러 가기」: 상점 색(--shop-accent, 인라인)으로 칠하고, 아래 입체 그림자도 같은 색을 어둡게 — 기본 .btn-primary 의 주황 그림자가 파랑 버튼에 붙던 문제 */
+.bag-shop .btn.bag-go {
+  background: var(--shop-accent);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--shop-accent) 72%, #000), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .bag-price {

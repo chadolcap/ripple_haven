@@ -118,7 +118,7 @@ export function DescribeUpgradeEffect(id: UpgradeId, level: number): string {
       return `시간 ×${CalcDurationMul(level).toFixed(2)} · 희귀 +${Math.round(CalcToolLuck(level) * 100)}%`;
     case 'haggle_fish':
     case 'haggle_general':
-      return `가치 ×${CalcValueMul(level).toFixed(2)}`;
+      return `판매가 ×${CalcValueMul(level).toFixed(2)}`;
     case 'auto': {
       if (level <= 0) {
         return '자동화 없음';

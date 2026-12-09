@@ -170,10 +170,11 @@
   },
   "bush_flower": {
     "file": "props/bush_flower.png",
-    "w": 42,
-    "h": 35,
-    "ax": 21,
-    "ay": 26
+    "source": "custom",
+    "w": 52,
+    "h": 40.8,
+    "ax": 26,
+    "ay": 33
   },
   "stump": {
     "file": "props/stump.png",
@@ -497,47 +498,51 @@
   },
   "decor_bush_small": {
     "file": "props/decor_bush_small.png",
-    "w": 36,
-    "h": 28,
-    "ax": 18,
-    "ay": 20
+    "source": "custom",
+    "w": 48,
+    "h": 38.4,
+    "ax": 23.6,
+    "ay": 31
   },
   "decor_bush_small_back": {
     "file": "props/decor_bush_small_back.png",
-    "w": 36,
-    "h": 28,
-    "ax": 18,
-    "ay": 20
+    "source": "custom",
+    "w": 48,
+    "h": 38.4,
+    "ax": 23.6,
+    "ay": 31
   },
   "decor_flower_tree": {
     "file": "props/decor_flower_tree.png",
     "source": "custom",
-    "w": 20,
-    "h": 38.5,
-    "ax": 10,
-    "ay": 32.5
+    "w": 54,
+    "h": 66.5,
+    "ax": 27.6,
+    "ay": 63.5
   },
   "decor_flower_tree_back": {
     "file": "props/decor_flower_tree_back.png",
     "source": "custom",
-    "w": 20,
-    "h": 38.5,
-    "ax": 10,
-    "ay": 32.5
+    "w": 54,
+    "h": 66.5,
+    "ax": 27.6,
+    "ay": 63.5
   },
   "decor_apple_tree": {
     "file": "props/decor_apple_tree.png",
-    "w": 20,
-    "h": 38.5,
-    "ax": 10,
-    "ay": 32.5
+    "source": "custom",
+    "w": 54,
+    "h": 66.5,
+    "ax": 27.6,
+    "ay": 63.5
   },
   "decor_apple_tree_back": {
     "file": "props/decor_apple_tree_back.png",
-    "w": 20,
-    "h": 38.5,
-    "ax": 10,
-    "ay": 32.5
+    "source": "custom",
+    "w": 54,
+    "h": 66.5,
+    "ax": 27.6,
+    "ay": 63.5
   },
   "decor_campfire": {
     "file": "props/decor_campfire.png",

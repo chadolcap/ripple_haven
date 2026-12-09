@@ -4,6 +4,7 @@ import { DECOR_MAP } from '../data/decor';
 import { UI_ICON_EMOJI } from '../data/icons';
 import { ITEM_DEFS, ITEM_MAP } from '../data/items';
 import { UPGRADE_DEFS } from '../data/upgrades';
+import { GAME_CONFIG } from '../config/gameConfig';
 
 /**
  * PNG 에셋 로더 / 스프라이트 그리기
@@ -31,6 +32,21 @@ export interface SpriteInfo {
 
 export const ASSET_BASE = `${import.meta.env.BASE_URL}assets/`;
 export const SPRITE_MANIFEST_FILE = 'sprites.json';
+
+/**
+ * 에셋 URL — 뒤에 ?v=버전 을 붙인다.
+ * PNG·JSON 은 파일명에 해시가 없어 브라우저가 오래 캐시하므로, 버전(GAME_CONFIG.version)이 바뀌면
+ * 주소 자체가 달라져 새 파일을 다시 받게 한다.
+ */
+const asset_url_cache = new Map<string, string>();
+export function AssetUrl(rel: string): string {
+  let url = asset_url_cache.get(rel); // 그리기 함수가 매 프레임 부르므로 문자열을 다시 만들지 않게 보관
+  if (url === undefined) {
+    url = `${ASSET_BASE}${rel}?v=${encodeURIComponent(GAME_CONFIG.version)}`;
+    asset_url_cache.set(rel, url);
+  }
+  return url;
+}
 
 // ── 에셋 키 ──
 // 아이콘(iconKey)과 스프라이트(spriteKey) 이름 규칙은 아래 함수에만 둔다. 코드 곳곳에서 문자열을 직접 조립하지 않는다.
@@ -61,12 +77,12 @@ function Key2(a: string, b: string): string {
 
 /** 아이템 아이콘 URL — iconKey = ItemDef.icon_key (없으면 id) → icons/items/{iconKey}.png */
 export function ItemIconUrl(item_id: string): string {
-  return Memo(url_cache, `item:${item_id}`, () => `${ASSET_BASE}icons/items/${ITEM_MAP[item_id]?.icon_key ?? item_id}.png`);
+  return Memo(url_cache, `item:${item_id}`, () => AssetUrl(`icons/items/${ITEM_MAP[item_id]?.icon_key ?? item_id}.png`));
 }
 
 /** UI 아이콘 URL — icons/ui/{name}.png */
 export function UiIconUrl(name: string): string {
-  return Memo(url_cache, name, () => `${ASSET_BASE}icons/ui/${name}.png`);
+  return Memo(url_cache, name, () => AssetUrl(`icons/ui/${name}.png`));
 }
 
 export function HelperIconUrl(species: HelperSpecies): string {
@@ -138,7 +154,7 @@ export function GetDecorSprite(decor_id: string, rotation: number): { id: string
 /** 스프라이트 PNG 의 URL (HUD 에서 <img> 로 쓸 때) */
 export function SpriteUrl(id: string): string {
   const info = sprite_map[id];
-  return info ? ASSET_BASE + info.file : UiIconUrl('unknown');
+  return info ? AssetUrl(info.file) : UiIconUrl('unknown');
 }
 
 const HELPER_SPECIES: HelperSpecies[] = ['bear', 'rabbit', 'squirrel', 'fox', 'dog', 'penguin', 'hippo'];
@@ -165,7 +181,7 @@ function LoadImage(url: string): Promise<void> {
 /** sprites.json + 모든 PNG 를 미리 불러온다. 누락된 파일 목록을 반환 */
 export async function LoadAssets(): Promise<string[]> {
   try {
-    const res = await fetch(ASSET_BASE + SPRITE_MANIFEST_FILE, { cache: 'no-cache' });
+    const res = await fetch(AssetUrl(SPRITE_MANIFEST_FILE), { cache: 'no-cache' });
     if (res.ok) {
       sprite_map = (await res.json()) as Record<string, SpriteInfo>;
     } else {
@@ -178,7 +194,7 @@ export async function LoadAssets(): Promise<string[]> {
 
   const urls = new Set<string>();
   for (const info of Object.values(sprite_map)) {
-    urls.add(ASSET_BASE + info.file);
+    urls.add(AssetUrl(info.file));
   }
   for (const item of ITEM_DEFS) {
     urls.add(ItemIconUrl(item.id));
@@ -282,7 +298,7 @@ function GetAlphaMap(id: string, img: HTMLImageElement): { w: number; h: number;
  */
 export function IsSpriteOpaqueAt(id: string, x: number, y: number, flip: boolean, px: number, py: number, slop = 2): boolean {
   const raw_info = sprite_map[id];
-  const img = raw_info ? images.get(ASSET_BASE + raw_info.file) : undefined;
+  const img = raw_info ? images.get(AssetUrl(raw_info.file)) : undefined;
   if (!raw_info || !img) {
     return false;
   }
@@ -318,7 +334,7 @@ export function IsSpriteOpaqueAt(id: string, x: number, y: number, flip: boolean
 /** 스프라이트를 기준점(발 위치)이 (x, y) 에 오도록 그린다 */
 export function DrawSprite(ctx: CanvasRenderingContext2D, id: string, x: number, y: number, opt: SpriteDrawOptions = {}): void {
   const raw_info = sprite_map[id];
-  const img = raw_info ? images.get(ASSET_BASE + raw_info.file) : undefined;
+  const img = raw_info ? images.get(AssetUrl(raw_info.file)) : undefined;
   const info = raw_info && img ? GetDrawBox(id, raw_info, img) : raw_info;
   if (!info || !img) {
     // 누락된 이미지는 눈에 띄는 분홍 사각형으로 표시

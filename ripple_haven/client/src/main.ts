@@ -41,20 +41,78 @@ import { Renderer } from './render/renderer';
 import { FormatDuration, FormatNumber } from './ui/format';
 import { Hud } from './ui/hud';
 import { LoadSettings, SaveSettings } from './ui/settings';
-import { HelperIconUrl, ItemIconUrl, LoadAssets, UiIconUrl, UpgradeIconUrl } from './render/assets';
+import { AssetUrl, HelperIconUrl, ItemIconUrl, LoadAssets, UiIconUrl, UpgradeIconUrl } from './render/assets';
 import { EventScheduleService, FormatRemain, LocalDateKey, LocalDefaultSource } from './services/eventSchedule';
 
 /**
  * 부트스트랩 & 메인 루프
  *   로드 → 오프라인 보상 → 입력/HUD 연결 → (갱신 → 이벤트 연출 → 렌더) 반복
  */
+/**
+ * 버전 확인 — 서버의 version.json(캐시 없이)과 지금 실행 중인 코드의 GAME_CONFIG.version 을 비교한다.
+ * 다르면 브라우저가 예전 index.html·JS 를 캐시에서 띄운 것이므로,
+ * 캐시 저장소(Cache Storage)·서비스 워커를 지우고 주소에 ?v=새버전 을 붙여 새로 불러온다.
+ * 무한 새로고침을 막으려고 같은 버전으로는 한 번만 시도한다 (sessionStorage).
+ * 반환값 true = 새로고침을 시작했으니 부팅을 멈출 것
+ */
+async function CheckNewVersion(): Promise<boolean> {
+  const reload_key = 'rh_reload_for_version';
+  let remote_ver = '';
+  try {
+    const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) {
+      return false; // version.json 이 없는 환경(파일로 직접 열기 등)은 그냥 진행
+    }
+    remote_ver = String(((await res.json()) as { version?: unknown }).version ?? '');
+  } catch {
+    return false; // 오프라인 등 — 지금 버전으로 진행
+  }
+  if (!remote_ver || remote_ver === GAME_CONFIG.version) {
+    sessionStorage.removeItem(reload_key);
+    return false;
+  }
+  if (sessionStorage.getItem(reload_key) === remote_ver) {
+    console.warn(`[version] 새 버전 ${remote_ver} 을 받으려 했지만 여전히 ${GAME_CONFIG.version} 입니다 — 서버 캐시 설정을 확인하세요`);
+    return false;
+  }
+  sessionStorage.setItem(reload_key, remote_ver);
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+  } catch (err) {
+    console.warn('[version] 캐시 삭제 실패', err);
+  }
+  const url = new URL(location.href);
+  url.searchParams.set('v', remote_ver); // 주소가 달라져 브라우저가 index.html 을 새로 받는다
+  location.replace(url.toString());
+  return true;
+}
+
 async function Boot(): Promise<void> {
+  if (await CheckNewVersion()) {
+    return;
+  }
   // PNG 에셋을 모두 불러온 뒤 시작
   const missing = await LoadAssets();
   if (missing.length > 0) {
     console.warn(`[assets] 누락된 이미지 ${missing.length}개 — tools/sprite-export.html 로 생성하세요`, missing);
   }
   document.getElementById('loading')?.remove();
+  // 좌측 상단 제목 아래 버전 표기 (값은 GAME_CONFIG.version)
+  const ver_el = document.getElementById('brand-ver');
+  if (ver_el) {
+    ver_el.textContent = `ver ${GAME_CONFIG.version}`;
+  }
+  // index.html 에 직접 적힌 아이콘도 ?v=버전 주소로 바꿔, 버전이 바뀌면 새 그림을 받게 한다
+  document.querySelectorAll<HTMLImageElement>('img[src^="./assets/"]').forEach((img) => {
+    img.src = AssetUrl(img.getAttribute('src')!.slice('./assets/'.length));
+  });
 
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
   const boot_now = Date.now();
@@ -1265,8 +1323,8 @@ async function Boot(): Promise<void> {
           누적수익: FormatNumber(save.total_earned),
           업그레이드: JSON.stringify(save.upgrades),
           도감: `${game.GetCollection().found}/${game.GetCollection().total}`,
-          '낚시 시간·가치·희귀': `×${fish.duration_mul.toFixed(2)} · ×${fish.value_mul.toFixed(2)} · +${Math.round(fish.luck * 100)}%`,
-          '채집 시간·가치·희귀': `×${gather.duration_mul.toFixed(2)} · ×${gather.value_mul.toFixed(2)} · +${Math.round(gather.luck * 100)}%`,
+          '낚시 시간·판매가·희귀': `×${fish.duration_mul.toFixed(2)} · ×${fish.value_mul.toFixed(2)} · +${Math.round(fish.luck * 100)}%`,
+          '채집 시간·판매가·희귀': `×${gather.duration_mul.toFixed(2)} · ×${gather.value_mul.toFixed(2)} · +${Math.round(gather.luck * 100)}%`,
           배속: time_scale,
         });
       },
