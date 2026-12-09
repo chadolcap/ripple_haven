@@ -160,7 +160,6 @@ const PHASE_LABEL = {
 export class Hud {
   private el_gold = Q<HTMLSpanElement>('#gold-value');
   private el_gold_chip = Q<HTMLDivElement>('#chip-gold');
-  private el_collect = Q<HTMLSpanElement>('#collect-value');
   private el_card = Q<HTMLElement>('#spot-card');
   private el_drawer = Q<HTMLElement>('#drawer');
   private el_drawer_title = Q<HTMLSpanElement>('#drawer-title');
@@ -266,7 +265,6 @@ export class Hud {
       this.ApplyClientSettings({ ...s, sfx: on, music: on });
     });
     Q<HTMLButtonElement>('#btn-fit').addEventListener('click', () => this.cb.OnFitView());
-    Q<HTMLDivElement>('#chip-collect').addEventListener('click', () => this.ShowAlmanac());
 
     this.el_card.addEventListener('click', (e) => {
       this.card_opened_at = Date.now(); // 카드를 만지는 동안은 자동으로 닫지 않도록 다시 센다
@@ -377,8 +375,6 @@ export class Hud {
     this.last_tick = now;
     const save = this.game.save;
     this.el_gold.textContent = FormatNumber(save.gold);
-    const col = this.game.GetCollection();
-    this.el_collect.textContent = `${col.found}/${col.total}`;
     if (this.selected_spot_id && now - this.card_opened_at >= GAME_CONFIG.spot.card_auto_close_ms) {
       this.cb.OnCloseSpotCard(); // 사용자가 닫지 않은 스팟 카드는 일정 시간 뒤 자동으로 닫는다 (main 에서 맵 선택도 함께 해제)
     }
@@ -992,7 +988,6 @@ export class Hud {
       badge.classList.toggle('reward', claimable > 0);
       btn.title = claimable > 0 ? `받을 수 있는 수집 보상 ${claimable}개` : '';
     }
-    Q<HTMLDivElement>('#chip-collect').classList.toggle('has-new', total > 0);
   }
 
   /** 화면 가장자리에 색이 번졌다 사라지는 연출 (전설 획득 등) */
@@ -1519,7 +1514,8 @@ export class Hud {
           <span class="alm-reward-icon">${Img(UiIconUrl(state === 'locked' ? `bonus_${bonus.type}` : 'trophy'))}</span>
           <div class="alm-reward-info">
             <div class="alm-reward-name">${EscapeHtml(name)}</div>
-            <div class="alm-reward-cond">${cond} · <b style="color:${BONUS_INFO[bonus.type].color}">${DescribeBonus(bonus.type, bonus.value, bonus.target)}</b></div>
+            <div class="alm-reward-cond">${cond}</div>
+            <div class="alm-reward-cond"><b style="color:${BONUS_INFO[bonus.type].color}">${DescribeBonus(bonus.type, bonus.value, bonus.target)}</b></div>
             ${extra}
             <div class="bar"><div class="bar-fill gathering" style="width:${Math.min(100, Math.round((p.found / Math.max(1, p.need)) * 100))}%"></div></div>
           </div>
@@ -1528,7 +1524,12 @@ export class Hud {
     };
     const milestones = ALMANAC_MILESTONES.map((m) => {
       const need = GetRewardProgress(save, m.id).need;
-      return Row(m.id, m.name, `${scope_label[m.category]} ${need}종 수집`, { type: m.bonus_type, value: m.bonus_value, target: m.bonus_target });
+      // 2026-12-09: 「전체 26종 수집」만으로는 몇 종 중 몇 종인지 알기 어려워 전체 수·비율을 함께 적는다
+      //   예) 도감 전체 34종 중 26종 발견 (75%) / 도감 전체 34종 모두 발견 / 어종 13종 모두 발견
+      const total = GetAlmanacProgress(save, m.category).total;
+      const scope = m.category === 'all' ? `도감 전체 ${total}종` : `${scope_label[m.category]} ${total}종`;
+      const cond = need >= total ? `${scope} 모두 발견` : `${scope} 중 ${need}종 발견 (${Math.round(m.ratio * 100)}%)`;
+      return Row(m.id, m.name, cond, { type: m.bonus_type, value: m.bonus_value, target: m.bonus_target });
     }).join('');
     const sets = ALMANAC_SETS.map((set) => {
       const icons = set.items.filter((id) => ITEM_MAP[id]).map((id) => {

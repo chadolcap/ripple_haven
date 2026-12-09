@@ -79,6 +79,7 @@ export interface UpgradeDef {
   desc: string;
   base_cost: number;
   cost_growth: number; // 레벨당 비용 배율
+  cost_accel?: number; // 고레벨 가속 — 비용에 (1 + cost_accel × 레벨²) 를 더 곱한다 (없으면 0 = 가속 없음)
   max_level: number;
 }
 

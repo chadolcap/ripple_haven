@@ -17,7 +17,7 @@ export interface SpotConfig {
   unlock_cost: number;
 }
 
-// 시작 낚시터 교환: 나무 부두(dock)가 처음 드롭 풀 pool_pond(민물고기)를, 해안 절벽(pond)이 pool_dock(바다 물고기)을 쓴다
+// 시작 낚시터 교환: 나무 부두(dock)가 처음 드롭 풀 pool_pond(부두 연안 물고기 — 2026-12-09 민물 어종을 바다 어종으로 교체)를, 해안 절벽(pond)이 pool_dock(바다 물고기)을 쓴다
 export const SPOT_CONFIG: Record<string, SpotConfig> = {
   pond: { spot_type: 'fishing', base_duration: SPOT_BALANCE.pond.duration, loot_pool_id: 'pool_dock', is_unlocked: SPOT_BALANCE.pond.unlock_cost <= 0, unlock_cost: SPOT_BALANCE.pond.unlock_cost },
   dock: { spot_type: 'fishing', base_duration: SPOT_BALANCE.dock.duration, loot_pool_id: 'pool_pond', is_unlocked: SPOT_BALANCE.dock.unlock_cost <= 0, unlock_cost: SPOT_BALANCE.dock.unlock_cost },

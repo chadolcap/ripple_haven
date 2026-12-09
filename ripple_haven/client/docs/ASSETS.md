@@ -164,16 +164,16 @@
 | `butterfly` | `icons/items/butterfly.png` | 128×128 | 나비 (`butterfly`) |
 | `clover` | `icons/items/clover.png` | 128×128 | 네잎클로버 (`clover`) |
 | `crab` | `icons/items/crab.png` | 128×128 | 꽃게 (`crab`) |
-| `crucian` | `icons/items/crucian.png` | 128×128 | 붕어 (`crucian`) |
+| `crucian` | `icons/items/crucian.png` | 128×128 | 망둥어 (`crucian`) |
 | `crystal_pebble` | `icons/items/crystal_pebble.png` | 128×128 | 수정 조약돌 (`crystal_pebble`) |
 | `feather` | `icons/items/feather.png` | 128×128 | 갈매기 깃털 (`feather`) |
 | `flatfish` | `icons/items/flatfish.png` | 128×128 | 가자미 (`flatfish`) |
-| `golden_carp` | `icons/items/golden_carp.png` | 128×128 | 황금잉어 (`golden_carp`) |
+| `golden_carp` | `icons/items/golden_carp.png` | 128×128 | 황금돔 (`golden_carp`) |
 | `golden_ring` | `icons/items/golden_ring.png` | 128×128 | 황금 나이테 (`golden_ring`) |
 | `ladybug` | `icons/items/ladybug.png` | 128×128 | 무당벌레 (`ladybug`) |
 | `log` | `icons/items/log.png` | 128×128 | 통나무 (`log`) |
 | `mackerel` | `icons/items/mackerel.png` | 128×128 | 고등어 (`mackerel`) |
-| `minnow` | `icons/items/minnow.png` | 128×128 | 피라미 (`minnow`) |
+| `minnow` | `icons/items/minnow.png` | 128×128 | 멸치 (`minnow`) |
 | `mushroom` | `icons/items/mushroom.png` | 128×128 | 숲 버섯 (`mushroom`) |
 | `octopus` | `icons/items/octopus.png` | 128×128 | 꼬마문어 (`octopus`) |
 | `pebble` | `icons/items/pebble.png` | 128×128 | 조약돌 (`pebble`) |
@@ -183,12 +183,12 @@
 | `resin` | `icons/items/resin.png` | 128×128 | 송진 (`resin`) |
 | `salmon` | `icons/items/salmon.png` | 128×128 | 연어 (`salmon`) |
 | `shell` | `icons/items/shell.png` | 128×128 | 조개껍데기 (`shell`) |
-| `shrimp` | `icons/items/shrimp.png` | 128×128 | 민물새우 (`shrimp`) |
+| `shrimp` | `icons/items/shrimp.png` | 128×128 | 꽃새우 (`shrimp`) |
 | `snail` | `icons/items/snail.png` | 128×128 | 달팽이 (`snail`) |
 | `squid` | `icons/items/squid.png` | 128×128 | 한치 (`squid`) |
 | `stag_beetle` | `icons/items/stag_beetle.png` | 128×128 | 사슴벌레 (`stag_beetle`) |
 | `starfish` | `icons/items/starfish.png` | 128×128 | 불가사리 (`starfish`) |
-| `trout` | `icons/items/trout.png` | 128×128 | 송어 (`trout`) |
+| `trout` | `icons/items/trout.png` | 128×128 | 참돔 (`trout`) |
 | `twig` | `icons/items/twig.png` | 128×128 | 나뭇가지 (`twig`) |
 | `whale_shark` | `icons/items/whale_shark.png` | 128×128 | 고래상어 (`whale_shark`) |
 | `wildflower` | `icons/items/wildflower.png` | 128×128 | 들꽃 (`wildflower`) |

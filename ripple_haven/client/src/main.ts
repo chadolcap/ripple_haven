@@ -94,7 +94,51 @@ async function CheckNewVersion(): Promise<boolean> {
   return true;
 }
 
+/**
+ * 브라우저 확대 막기 (모바일)
+ * iOS Safari 는 viewport 의 user-scalable=no 를 무시하고, 상단 UI·팝업 위에서 두 손가락을 벌리면 페이지 전체가 확대된다.
+ * 확대된 뒤 손가락이 캔버스에 닿으면 게임 줌이 동작을 가져가서 브라우저 축소로 되돌릴 수 없었다.
+ * - gesture* : iOS 전용 핀치 이벤트 → 취소
+ * - touchmove 2손가락 : 캔버스 밖(HUD·팝업)에서의 핀치 → 취소 (캔버스 핀치는 게임 줌이 처리)
+ * - ctrl+휠 : PC 트랙패드 핀치 → 브라우저 확대만 취소 (게임 휠 줌은 그대로)
+ * - 그래도 확대됐으면(visualViewport.scale > 1) viewport 설정을 다시 써서 1배로 되돌린다
+ */
+function PreventBrowserZoom(): void {
+  const cancel = (e: Event): void => {
+    e.preventDefault();
+  };
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+    document.addEventListener(type, cancel, { passive: false });
+  }
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches.length > 1 && (e.target as Element | null)?.id !== 'game-canvas') {
+      e.preventDefault();
+    }
+  }, { passive: false });
+  document.addEventListener('wheel', (e) => {
+    if (e.ctrlKey) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  const vv = window.visualViewport;
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+  if (vv && meta) {
+    const base_content = meta.content;
+    vv.addEventListener('resize', () => {
+      if (vv.scale > 1.01) {
+        // 같은 값을 다시 넣으면 무시되는 브라우저가 있어, 잠깐 다른 값을 거쳐 다시 적용한다
+        meta.content = `${base_content}, minimum-scale=1`;
+        requestAnimationFrame(() => {
+          meta.content = base_content;
+        });
+      }
+    });
+  }
+}
+
 async function Boot(): Promise<void> {
+  PreventBrowserZoom();
   if (await CheckNewVersion()) {
     return;
   }
@@ -1182,6 +1226,14 @@ async function Boot(): Promise<void> {
     DoSave();
   });
   window.addEventListener('resize', HandleResize);
+  // 모바일 회전: resize 가 화면 배치가 끝나기 전에 와서 캔버스가 예전(가로) 크기로 남아 맵이 눌려 그려지는 경우가 있다
+  // → 캔버스의 실제 크기가 바뀐 뒤(ResizeObserver)와 회전 직후 조금 뒤에 다시 맞춘다
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(() => HandleResize()).observe(canvas);
+  }
+  window.addEventListener('orientationchange', () => {
+    setTimeout(HandleResize, 300);
+  });
 
   // ── 디버그 (개발 서버 전용 — config/debugConfig.ts) ──
   let time_scale = 1;

@@ -14,6 +14,7 @@ export const UPGRADE_DEFS: UpgradeDef[] = [
     desc: '낚싯대를 손질해 낚시 시간이 줄고, 희귀한 물고기가 조금 더 잘 걸려요.',
     base_cost: UPGRADE_BALANCE.rod.base_cost,
     cost_growth: UPGRADE_BALANCE.rod.cost_growth,
+    cost_accel: UPGRADE_BALANCE.rod.cost_accel,
     max_level: UPGRADE_BALANCE.rod.max_level,
   },
   {
@@ -23,6 +24,7 @@ export const UPGRADE_DEFS: UpgradeDef[] = [
     desc: '채집망을 손질해 채집 시간이 줄고, 희귀한 채집물이 조금 더 잘 나와요.',
     base_cost: UPGRADE_BALANCE.net.base_cost,
     cost_growth: UPGRADE_BALANCE.net.cost_growth,
+    cost_accel: UPGRADE_BALANCE.net.cost_accel,
     max_level: UPGRADE_BALANCE.net.max_level,
   },
   {
@@ -32,6 +34,7 @@ export const UPGRADE_DEFS: UpgradeDef[] = [
     desc: '도끼를 손질해 벌목 시간이 줄고, 희귀한 목재가 조금 더 잘 나와요.',
     base_cost: UPGRADE_BALANCE.axe.base_cost,
     cost_growth: UPGRADE_BALANCE.axe.cost_growth,
+    cost_accel: UPGRADE_BALANCE.axe.cost_accel,
     max_level: UPGRADE_BALANCE.axe.max_level,
   },
   {
@@ -41,6 +44,7 @@ export const UPGRADE_DEFS: UpgradeDef[] = [
     desc: '생선가게에서 흥정해 물고기를 더 비싸게 팔아요.',
     base_cost: UPGRADE_BALANCE.haggle_fish.base_cost,
     cost_growth: UPGRADE_BALANCE.haggle_fish.cost_growth,
+    cost_accel: UPGRADE_BALANCE.haggle_fish.cost_accel,
     max_level: UPGRADE_BALANCE.haggle_fish.max_level,
   },
   {
@@ -50,6 +54,7 @@ export const UPGRADE_DEFS: UpgradeDef[] = [
     desc: '잡화점에서 흥정해 채집물·목재를 더 비싸게 팔아요.',
     base_cost: UPGRADE_BALANCE.haggle_general.base_cost,
     cost_growth: UPGRADE_BALANCE.haggle_general.cost_growth,
+    cost_accel: UPGRADE_BALANCE.haggle_general.cost_accel,
     max_level: UPGRADE_BALANCE.haggle_general.max_level,
   },
   {

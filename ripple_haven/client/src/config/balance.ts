@@ -21,14 +21,14 @@ export interface SpotBalance {
  * 늦게 열리는 스팟일수록 오래 걸리지만 희귀 이상 비중이 높아 1회 가치가 크다.
  */
 export const SPOT_BALANCE: Record<string, SpotBalance> = {
-  // 2026-12-09: 획득이 너무 빨라 모든 스팟의 기본 소요 시간을 2배로 늘림
-  pond: { duration: 28, unlock_cost: 600 }, // 해안 절벽 — 시작 낚시터를 나무 부두로 바꾸며 부두와 역할 교환 (꽃 덤불과 가까운 곳에서 시작)
-  flower_bush: { duration: 12, unlock_cost: 0 },
-  rocky_shore: { duration: 22, unlock_cost: 150 },
-  dock: { duration: 16, unlock_cost: 0 }, // 나무 부두 — 시작 낚시터 (구 해안 절벽 역할)
-  lumber: { duration: 28, unlock_cost: 2000 }, // 벌목 터 — 부두와 침엽수 숲 사이의 중반 목표 (2026-12-07: 16 → 14초)
-  pine_forest: { duration: 28, unlock_cost: 5000 }, // 2026-12-07: 18 → 14초 (늦게 여는 스팟의 분당 수익이 더 낮던 문제. 비싼 스팟이 더 짧아지지 않게 벌목장과 같게)
-  beach: { duration: 32, unlock_cost: 20000 }, // 2026-12-07: 24 → 16초 (같은 이유)
+  // 2026-12-09: 획득이 너무 빨라 모든 스팟의 기본 소요 시간을 2배로 늘림 (같은 날 한 번 더 2배 — 처음 대비 4배)
+  pond: { duration: 56, unlock_cost: 600 }, // 해안 절벽 — 시작 낚시터를 나무 부두로 바꾸며 부두와 역할 교환 (꽃 덤불과 가까운 곳에서 시작)
+  flower_bush: { duration: 24, unlock_cost: 0 },
+  rocky_shore: { duration: 44, unlock_cost: 150 },
+  dock: { duration: 32, unlock_cost: 0 }, // 나무 부두 — 시작 낚시터 (구 해안 절벽 역할)
+  lumber: { duration: 56, unlock_cost: 2000 }, // 벌목 터 — 부두와 침엽수 숲 사이의 중반 목표 (2026-12-07: 16 → 14초)
+  pine_forest: { duration: 56, unlock_cost: 5000 }, // 2026-12-07: 18 → 14초 (늦게 여는 스팟의 분당 수익이 더 낮던 문제. 비싼 스팟이 더 짧아지지 않게 벌목장과 같게)
+  beach: { duration: 64, unlock_cost: 20000 }, // 2026-12-07: 24 → 16초 (같은 이유)
 };
 
 /** 수동 조작 */
@@ -57,17 +57,22 @@ export const HAGGLE_EFFECT = {
   value_add_per_level: 0.15, // 레벨마다 판매가 +15% (선형 → 레벨이 오를수록 상대 이득이 줄어 자연스럽게 감속)
 } as const;
 
-/** 비용 = floor(base_cost × cost_growth ^ 현재 레벨) */
+/**
+ * 비용 = floor(base_cost × cost_growth ^ 현재 레벨 × (1 + cost_accel × 현재 레벨²))
+ * cost_accel(고레벨 가속): 낮은 레벨에서는 거의 1배라 초반 값은 그대로, 레벨이 오를수록 비용이 더 가파르게 오른다
+ */
 export const UPGRADE_BALANCE = {
   // 도구 3종 (2026-12-08 분리) — 예전 도구 손질(20 G, ×1.62, 최대 20)은 모든 스팟에 적용되었다.
   //   낚싯대 + 채집망 두 개를 같은 레벨로 사면 예전 도구 손질과 값이 같도록 첫 값을 반(10 G)으로 나눴다 (증가율은 그대로).
   //   도끼는 벌목장(2,000 G) 한 곳뿐이라 따로 매기는 추가 투자 — 첫 값은 높고 증가율은 낮게 (최대까지 약 23만 G)
-  rod: { base_cost: 10, cost_growth: 1.62, max_level: 20 }, // 낚싯대 손질 — 낚시 스팟 3곳
-  net: { base_cost: 10, cost_growth: 1.62, max_level: 20 }, // 채집망 손질 — 채집 스팟 3곳
-  axe: { base_cost: 10, cost_growth: 1.62, max_level: 20 }, // 도끼 손질 — 벌목장 1곳
+  // 2026-12-09: 손질·흥정에 고레벨 가속 추가 — 초반은 지금처럼 싸게, 높은 레벨일수록 더 비싸게
+  //   손질 0.015 → Lv5 ×1.4 · Lv10 ×2.5 · Lv19 ×6.4 / 흥정 0.01 → Lv10 ×2 · Lv20 ×5 · Lv30 ×10 · Lv49 ×25
+  rod: { base_cost: 10, cost_growth: 1.62, cost_accel: 0.015, max_level: 20 }, // 낚싯대 손질 — 낚시 스팟 3곳
+  net: { base_cost: 10, cost_growth: 1.62, cost_accel: 0.015, max_level: 20 }, // 채집망 손질 — 채집 스팟 3곳
+  axe: { base_cost: 10, cost_growth: 1.62, cost_accel: 0.015, max_level: 20 }, // 도끼 손질 — 벌목장 1곳
   // 흥정 2종 (2026-12-08 분리) — 예전 흥정 솜씨(30 G, ×1.42, 최대 50). 두 상점을 같은 레벨로 사면 예전과 같은 값 (첫 값 15 G씩)
-  haggle_fish: { base_cost: 15, cost_growth: 1.42, max_level: 50 }, // 생선가게 흥정 — 어종
-  haggle_general: { base_cost: 15, cost_growth: 1.42, max_level: 50 }, // 잡화점 흥정 — 채집물·목재
+  haggle_fish: { base_cost: 15, cost_growth: 1.42, cost_accel: 0.01, max_level: 50 }, // 생선가게 흥정 — 어종
+  haggle_general: { base_cost: 15, cost_growth: 1.42, cost_accel: 0.01, max_level: 50 }, // 잡화점 흥정 — 채집물·목재
   auto: {
     base_cost: 60,
     cost_growth: 2.9,

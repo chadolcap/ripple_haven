@@ -26,7 +26,7 @@ export const ALMANAC_SETS: AlmanacSet[] = [
   { id: 'set_rock', name: '바위틈 보물', theme: '바위', items: ['pebble', 'feather', 'crystal_pebble'], bonus_type: 'speed', bonus_value: V.set_rock, bonus_target: 'gathering' },
   { id: 'set_forest', name: '숲속 버섯길', theme: '숲', items: ['acorn', 'mushroom', 'snail', 'stag_beetle', 'rainbow_mushroom'], bonus_type: 'luck', bonus_value: V.set_forest, bonus_target: 'gathering' },
   { id: 'set_meadow', name: '꽃밭의 손님', theme: '꽃밭', items: ['wildflower', 'clover', 'ladybug', 'butterfly'], bonus_type: 'value', bonus_value: V.set_meadow, bonus_target: 'gathering' },
-  { id: 'set_river', name: '민물고기 친구들', theme: '어종 · 민물', items: ['minnow', 'crucian', 'shrimp', 'trout', 'golden_carp'], bonus_type: 'speed', bonus_value: V.set_river, bonus_target: 'fishing' },
+  { id: 'set_river', name: '부두의 물고기 친구들', theme: '어종 · 연안', items: ['minnow', 'crucian', 'shrimp', 'trout', 'golden_carp'], bonus_type: 'speed', bonus_value: V.set_river, bonus_target: 'fishing' },
   { id: 'set_woodcutter', name: '나무꾼의 보물', theme: '벌목', items: ['log', 'resin', 'bird_nest', 'amber'], bonus_type: 'speed', bonus_value: V.set_woodcutter, bonus_target: 'chopping' },
   { id: 'set_sea', name: '먼바다 이야기', theme: '어종 · 바다', items: ['mackerel', 'salmon', 'pufferfish', 'squid', 'octopus', 'whale_shark'], bonus_type: 'value', bonus_value: V.set_sea, bonus_target: 'fishing' },
 ];

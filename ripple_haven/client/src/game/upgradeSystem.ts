@@ -43,7 +43,8 @@ export function IsUpgradeAvailable(save: SaveState, id: UpgradeId): boolean {
 }
 
 export function GetUpgradeCost(def: UpgradeDef, level: number): number {
-  return Math.floor(def.base_cost * Math.pow(def.cost_growth, level));
+  const accel = 1 + (def.cost_accel ?? 0) * level * level; // 고레벨 가속 (낮은 레벨은 거의 1배)
+  return Math.floor(def.base_cost * Math.pow(def.cost_growth, level) * accel);
 }
 
 // ── 레벨 → 효과 계산 (모든 수치는 data/upgrades.ts 의 UPGRADE_EFFECTS) ──

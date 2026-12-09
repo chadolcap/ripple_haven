@@ -20,6 +20,9 @@
 
 * {
   box-sizing: border-box;
+  /* 브라우저 확대(두 손가락 벌리기·두 번 탭) 금지 — 스크롤만 허용. 한번 확대되면 상단 UI 가 화면 밖으로 나가고,
+     손가락이 캔버스에 닿으면 게임 줌이 가져가서 되돌릴 수 없었다 (캔버스는 아래 #game-canvas 의 none 이 우선) */
+  touch-action: pan-x pan-y;
 }
 
 html,
@@ -34,6 +37,8 @@ body {
   -webkit-user-select: none;
   user-select: none;
   overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%; /* 가로 회전 시 iOS 가 글자를 멋대로 키우지 않게 */
+  text-size-adjust: 100%;
 }
 
 #app {
@@ -918,9 +923,7 @@ button {
 }
 
 /* ── 도감 ── */
-#chip-collect {
-  cursor: pointer;
-}
+/* 2026-12-09: 상단 도감 칩(#chip-collect) 제거 — 하단 메뉴 「도감」 버튼과 기능이 겹침 */
 
 .modal.modal-wide {
   width: min(560px, 100%);
@@ -1467,6 +1470,13 @@ body.decor-mode #spot-card {
   -webkit-user-select: text;
 }
 
+/* iOS 는 16px 보다 작은 입력칸을 누르면 화면을 자동 확대한다 → 터치 기기에서만 16px */
+@media (pointer: coarse) {
+  .restore-text {
+    font-size: 16px;
+  }
+}
+
 .restore-msg {
   min-height: 1.4em;
   font-size: 12px;
@@ -1658,25 +1668,13 @@ body.decor-mode #spot-card {
   box-shadow: 0 0 0 2px #fffaf0;
 }
 
-#chip-collect {
-  position: relative;
-}
-
-#chip-collect.has-new::after {
-  content: '';
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #ff5a5f;
-  box-shadow: 0 0 0 2px #fffaf0;
-}
-
 /* 모달 본문은 세로로만 스크롤 */
 .modal-body {
   overflow-x: hidden;
+  /* 모바일 스크롤바는 내용 위에 겹쳐 그려져 맨 오른쪽 칸 테두리를 덮는다
+     → 본문을 모달 오른쪽 여백(18px) 쪽으로 8px 넓히고 같은 만큼 안쪽 여백을 줘, 내용 너비는 그대로 두고 스크롤바만 빈 띠 위에 오게 한다 */
+  padding-right: 8px;
+  margin-right: -8px;
 }
 
 /* ── 6차: 도감 보상 수령 · 테마 세트 · 총 보너스 표 ── */
