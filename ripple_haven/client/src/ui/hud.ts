@@ -28,7 +28,7 @@ import {
 } from '../game/almanacSystem';
 import { GetDropChances } from '../game/lootSystem';
 import { DescribeBonus, DescribeDecorBonus, FormatBonusPct, GetBonusBreakdown, GetBonuses, GetFinalStats, GetSpotLuck, GetSpotValueMul, SumBonuses } from '../game/bonusSystem';
-import { GetFootprintSize, type DecorEditState } from '../game/decorSystem';
+import { GetDecorLockSpot, GetFootprintSize, type DecorEditState } from '../game/decorSystem';
 import {
   CountEdibleInBag,
   CountSleepingHelpers,
@@ -1620,7 +1620,7 @@ export class Hud {
     }
     this.el_decor.classList.remove('hidden');
     const key = [
-      DECOR_DEFS.map((d) => (save.gold >= d.cost ? 1 : 0)).join(''),
+      DECOR_DEFS.map((d) => (GetDecorLockSpot(save, d) ? 2 : save.gold >= d.cost ? 1 : 0)).join(''), // 2 = 스팟 잠김 (2026-12-09)
       JSON.stringify(save.decor_inventory),
       save.placed_decorations.length,
       this.decor_tab,
@@ -1650,17 +1650,20 @@ export class Hud {
       const placed = save.placed_decorations.filter((p) => p.decor_id === def.id).length;
       const size = GetFootprintSize(def, 0);
       const active = false; // 배치 중에는 창이 숨겨져 강조할 카드가 없다
+      const lock_spot = def.peddler ? null : GetDecorLockSpot(save, def); // 보너스가 적용되는 스팟을 아직 하나도 열지 않음 (2026-12-09)
       const action = owned > 0
         ? `<button class="btn btn-auto-on" data-decor-place="${def.id}">${Img(UiIconUrl('storage'))} 배치 (${owned})</button>
            <button class="decor-sell" data-decor-sell="${def.id}" title="보관함의 1개를 판매">판매 +${FormatNumber(Math.floor(def.cost * DECOR_SELL_REFUND))}</button>`
         : def.peddler
           ? `<button class="btn btn-buy" disabled title="거북이 보부상이 찾아왔을 때 살 수 있어요">${Img(UiIconUrl('turtle'))} 보부상</button>`
-          : `<button class="btn btn-buy" data-decor-buy="${def.id}" ${save.gold >= def.cost ? '' : 'disabled'}>${Img(UiIconUrl('coin'))} ${FormatNumber(def.cost)}</button>`;
+          : lock_spot
+            ? `<button class="btn btn-buy decor-locked" disabled title="${EscapeHtml(UpgradeLockText(lock_spot))}">${Img(UiIconUrl('lock'))} ${EscapeHtml(lock_spot)}</button>`
+            : `<button class="btn btn-buy" data-decor-buy="${def.id}" ${save.gold >= def.cost ? '' : 'disabled'}>${Img(UiIconUrl('coin'))} ${FormatNumber(def.cost)}</button>`;
       return `
         <div class="decor-card ${active ? 'active' : ''}" title="${EscapeHtml(def.desc)}">
           <div class="decor-thumb"><img src="${SpriteUrl(DecorSpriteId(def.id))}" alt="" draggable="false"></div>
           <div class="decor-name">${EscapeHtml(def.name)}</div>
-          <div class="decor-meta"><span style="color:${def.peddler ? '#8a7a64' : BONUS_INFO[def.bonus_type].color}">${DescribeDecorBonus(def)}</span><br>${size.w}×${size.h}칸${placed > 0 ? ` · 배치 ${placed}` : ''}</div>
+          <div class="decor-meta"><span style="color:${def.peddler ? '#8a7a64' : BONUS_INFO[def.bonus_type].color}">${DescribeDecorBonus(def)}</span><br>${size.w}×${size.h}칸${placed > 0 ? ` · 배치 ${placed}` : ''}${lock_spot && owned === 0 ? `<br><span class="up-locked">${EscapeHtml(UpgradeLockText(lock_spot))}</span>` : ''}</div>
           ${action}
         </div>`;
     }).join('');

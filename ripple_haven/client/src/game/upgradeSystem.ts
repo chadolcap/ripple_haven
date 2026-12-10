@@ -19,7 +19,14 @@ export function GetUpgradeLevel(save: SaveState, id: UpgradeId): number {
  * 반환: 살 수 있으면 null, 아니면 먼저 열어야 할 스팟 이름 (그 종류에서 해금 비용이 가장 낮은 곳)
  */
 export function GetUpgradeLockSpot(save: SaveState, id: UpgradeId): string | null {
-  const kinds = UpgradeKinds(id);
+  return GetKindLockSpot(save, UpgradeKinds(id));
+}
+
+/**
+ * 주어진 스팟 종류의 스팟이 하나도 열리지 않았으면 먼저 열어야 할 스팟 이름, 아니면 null
+ * - 업그레이드와 꾸미기(2026-12-09)가 같은 규칙을 쓴다. kinds 가 비어 있으면(전체 대상) 항상 null
+ */
+export function GetKindLockSpot(save: SaveState, kinds: SpotKind[]): string | null {
   if (kinds.length === 0) {
     return null;
   }

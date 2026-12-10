@@ -7,7 +7,7 @@ import { BONUS_CAPS, ECONOMY_BALANCE, OFFLINE_BALANCE, TAP_BALANCE } from './bal
  */
 export const GAME_CONFIG = {
   // 게임 버전 — 좌측 상단 제목 아래에 「ver 0.1」로 표시 (사용자가 「ver = X」로 요청하면 이 값만 바꾼다)
-  version: '0.3',
+  version: '0.4',
 
   // 아이소메트릭 타일 (2:1 비율)
   tile: {

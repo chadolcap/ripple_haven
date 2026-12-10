@@ -71,6 +71,7 @@ T('두 데코 사이에 끼면 뒤 데코보다 앞, 앞 데코보다 뒤', () =
 function RichGame(): Game {
   const save = CreateDefaultSave(NOW);
   save.gold = 100000;
+  save.spots.lumber.unlocked = true; // 벌목 꾸미기(통나무 벤치 등)는 벌목장을 열어야 살 수 있다 (2026-12-09)
   return new Game(save);
 }
 

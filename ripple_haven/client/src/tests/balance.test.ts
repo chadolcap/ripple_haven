@@ -18,6 +18,7 @@ import { UPGRADE_DEFS } from '../data/upgrades';
 import { RollSpotLoot } from '../game/lootSystem';
 import { CreateDefaultSave, MigrateSave } from '../game/saveSchema';
 import { GetSpotLuck } from '../game/bonusSystem';
+import { GetDecorLockSpot } from '../game/decorSystem';
 import { GetSpotDuration } from '../game/spotSystem';
 import { CalcDurationMul, GetUpgradeCost, GetUpgradeLockSpot, UpgradeLockText } from '../game/upgradeSystem';
 import { Game } from '../game/game';
@@ -137,6 +138,19 @@ T('손질·흥정은 적용되는 스팟을 하나라도 열어야 산다 (벌�
   game.save.spots.lumber.unlocked = true;
   Expect(game.BuyUpgrade('axe') && game.save.upgrades.axe === 1, '도끼: 벌목장을 열면 구매 가능');
   Expect(UpgradeLockText('벌목장') === '「벌목장」을 열면 살 수 있어요' && UpgradeLockText('나무 부두') === '「나무 부두」를 열면 살 수 있어요', '을/를');
+});
+
+T('작업 보너스 꾸미기도 그 종류의 스팟을 열어야 산다 (벌목장 전 노랑 텐트 불가)', () => {
+  const game = new Game(CreateDefaultSave(0));
+  game.save.gold = 1_000_000;
+  const chopping = DECOR_DEFS.filter((d) => d.bonus_target === 'chopping');
+  Expect(chopping.length > 0 && chopping.every((d) => GetDecorLockSpot(game.save, d) === '벌목장'), '벌목 꾸미기: 벌목장이 잠겨 있으면 잠김');
+  Expect(!game.BuyDecor('tent_yellow') && !game.save.decor_inventory.tent_yellow, '노랑 텐트: 벌목장 전에는 구매 실패');
+  for (const d of DECOR_DEFS.filter((x) => x.bonus_target !== 'chopping')) {
+    Expect(GetDecorLockSpot(game.save, d) === null, `${d.id}: 처음부터 살 수 있음`);
+  }
+  game.save.spots.lumber.unlocked = true;
+  Expect(game.BuyDecor('tent_yellow') && game.save.decor_inventory.tent_yellow === 1, '노랑 텐트: 벌목장을 열면 구매 가능');
 });
 
 T('v8 세이브의 도구 손질·흥정 솜씨 레벨은 나뉜 업그레이드에 그대로 이어진다', () => {

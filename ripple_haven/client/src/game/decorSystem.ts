@@ -5,6 +5,18 @@ import { DECOR_MAP } from '../data/decor';
 import { MAP_PROPS, type TileType } from '../data/mapLayout';
 import { SPOT_DEFS } from '../data/spots';
 import { GetStationTiles, STATION_DEFS } from '../data/stations';
+import { GetKindLockSpot } from './upgradeSystem';
+
+/**
+ * 이 꾸미기를 살 수 있는 상태인지 (2026-12-09)
+ * - 특정 작업(낚시·채집·벌목) 보너스 꾸미기는 그 종류의 스팟을 하나라도 열어야 산다 (업그레이드와 같은 규칙)
+ *   (예: 벌목장을 열기 전에는 노랑 텐트를 살 수 없다)
+ * - 전체 대상·보부상 장식은 언제나 가능
+ * 반환: 살 수 있으면 null, 아니면 먼저 열어야 할 스팟 이름
+ */
+export function GetDecorLockSpot(save: SaveState, def: DecorDef): string | null {
+  return def.bonus_target === 'all' ? null : GetKindLockSpot(save, [def.bonus_target]);
+}
 
 /**
  * 꾸미기 배치 규칙 (footprint 점유 관리)

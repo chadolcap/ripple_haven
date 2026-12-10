@@ -6,7 +6,7 @@ import { FEED_MAP } from '../data/feeds';
 import { SPOT_DEFS, SPOT_MAP } from '../data/spots';
 import { ClaimAllRewards, ClaimReward, GetAlmanacProgress, type AlmanacReward } from './almanacSystem';
 import { GetSpotLuck } from './bonusSystem';
-import { CheckPlacement, CreateDecorUid, PLACE_FAIL_TEXT, type Rotation } from './decorSystem';
+import { CheckPlacement, CreateDecorUid, GetDecorLockSpot, PLACE_FAIL_TEXT, type Rotation } from './decorSystem';
 import { AddFeedToStorage, ConsumeWork, FeedHelper, GetSpotHelper, IsHelperAsleep, MoveToBag, MoveToFeedStorage, StartHelperWork, type FeedFrom, type FeedResult } from './helperSystem';
 import { GetBagFree, SellAllAtShop, SellItems, SyncBagCapacity, type SellResult } from './inventorySystem';
 import { GrantItem, RollSpotLoot } from './lootSystem';
@@ -265,6 +265,11 @@ export class Game {
   BuyDecor(decor_id: string): boolean {
     const def = DECOR_MAP[decor_id];
     if (!def) {
+      return false;
+    }
+    const lock_spot = GetDecorLockSpot(this.save, def);
+    if (lock_spot) {
+      this.Emit({ type: 'toast', text: UpgradeLockText(lock_spot), tone: 'warn' }); // 보너스가 적용되는 스팟이 하나도 열리지 않음 (2026-12-09)
       return false;
     }
     if (this.save.gold < def.cost) {
